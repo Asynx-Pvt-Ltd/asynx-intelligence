@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 
 interface LogoProps {
 	className?: string;
-	imageStyles?: string;
 	enableRedirect?: boolean;
 }
 
@@ -26,20 +25,18 @@ export default function Logo({ className, enableRedirect = false }: LogoProps) {
 				fill="none"
 				xmlns="http://www.w3.org/2000/svg"
 				className="w-full h-full"
-				aria-label="Aria"
+				aria-label="Vela"
 			>
-				{/* A-frame legs */}
 				<path
 					d="M4.5 20L12 4L19.5 20"
-					stroke="#6366f1"
+					stroke="currentColor"
 					strokeWidth="2.1"
 					strokeLinecap="round"
 					strokeLinejoin="round"
 				/>
-				{/* Crossbar */}
 				<path
 					d="M7.5 13.5H16.5"
-					stroke="#6366f1"
+					stroke="currentColor"
 					strokeWidth="2.1"
 					strokeLinecap="round"
 				/>

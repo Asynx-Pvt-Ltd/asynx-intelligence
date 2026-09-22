@@ -79,13 +79,13 @@ export default function SettingsView() {
 
 	useEffect(() => {
 		setMounted(true);
-		const saved = localStorage.getItem('aria-default-model') as ChatModelId | null;
+		const saved = localStorage.getItem('vela-default-model') as ChatModelId | null;
 		if (saved) setDefaultModel(saved);
 	}, []);
 
 	const handleModelChange = (model: ChatModelId) => {
 		setDefaultModel(model);
-		localStorage.setItem('aria-default-model', model);
+		localStorage.setItem('vela-default-model', model);
 	};
 
 	return (
@@ -156,7 +156,7 @@ export default function SettingsView() {
 				<section>
 					<SectionHeader
 						title="Appearance"
-						description="Choose how Aria looks on your device"
+						description="Choose how Vela looks on your device"
 					/>
 					<Card>
 						<div className="px-5 py-4">
@@ -281,7 +281,7 @@ export default function SettingsView() {
 				<section>
 					<Card>
 						<Row label="Product" border>
-							<span className="text-[13px] text-muted-foreground">Aria by Asynx Intelligence</span>
+							<span className="text-[13px] text-muted-foreground">Vela by Asynx Engineering</span>
 						</Row>
 						<Row label="Version" border={false}>
 							<span className="text-[13px] font-mono text-muted-foreground">1.0.0</span>

@@ -39,7 +39,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 	}, []);
 
 	return (
-		<div className="flex h-screen w-full overflow-hidden bg-sidebar">
+		<div className="flex h-screen w-full overflow-hidden bg-background">
 			{/* Sidebar column */}
 			<Sidebar
 				className="shrink-0 z-20"
@@ -48,22 +48,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 			/>
 
 			{/* Main content panel */}
-			<div
-				className={cn(
-					'relative flex flex-1 flex-col min-w-0 overflow-hidden',
-					'bg-background',
-					'transition-[border-radius] duration-300 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]',
-					isOpen ? 'rounded-tl-lg' : 'rounded-tl-none',
-				)}
-			>
-				{/* Subtle top-left border highlight when sidebar is open */}
-				{isOpen && (
-					<div
-						className="pointer-events-none absolute inset-0 rounded-tl-lg ring-1 ring-inset ring-black/[0.03] z-10"
-						aria-hidden
-					/>
-				)}
-
+			<div className="relative flex flex-1 flex-col min-w-0 overflow-hidden bg-background">
 				{/* Header */}
 				{isChatRoute && chatId ? (
 					<ChatNavbar chatId={chatId} className="sticky top-0 z-30" />

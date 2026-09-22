@@ -16,11 +16,11 @@ const HomeNavbar = ({ className }: HomeNavbarProps) => {
 			)}
 		>
 			<span className="text-[13px] font-semibold tracking-tight text-foreground">
-				Aria
+				Vela
 			</span>
 
-			<span className="text-[11px] text-muted-foreground/50 tracking-wide">
-				Asynx Intelligence
+			<span className="text-[11px] text-muted-foreground/40 tracking-wide">
+				Asynx Engineering
 			</span>
 		</header>
 	);

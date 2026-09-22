@@ -9,16 +9,6 @@ const StarterChatWrapper = ({ children }: { children: React.ReactNode }) => {
 				'bg-background',
 			)}
 		>
-			{/* Subtle dot grid */}
-			<div
-				className="pointer-events-none absolute inset-0 opacity-[0.4] dark:opacity-[0.15]"
-				style={{
-					backgroundImage: `radial-gradient(circle, currentColor 1px, transparent 1px)`,
-					backgroundSize: '24px 24px',
-					color: 'var(--border)',
-				}}
-				aria-hidden
-			/>
 			<div className="relative z-10 w-full">{children}</div>
 		</div>
 	);

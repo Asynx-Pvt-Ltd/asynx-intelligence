@@ -54,7 +54,7 @@ function groupByDate(chats: Conversation[]): Group[] {
 const iconBtn = cn(
 	'flex h-8 w-8 items-center justify-center rounded-md cursor-pointer',
 	'text-sidebar-foreground hover:text-sidebar-foreground-active',
-	'hover:bg-sidebar-accent transition-colors duration-100',
+	'hover:bg-sidebar-accent transition-all duration-150',
 );
 
 const Sidebar = ({
@@ -95,7 +95,7 @@ const Sidebar = ({
 			className={cn(
 				'flex h-screen shrink-0 flex-row bg-sidebar',
 				'border-r border-sidebar-border',
-				'transition-[width] duration-250 ease-spring',
+				'transition-[width] duration-200 ease-out',
 				isOpen ? 'w-[256px]' : 'w-[52px]',
 				className,
 			)}
@@ -103,16 +103,18 @@ const Sidebar = ({
 		>
 			{/* Icon strip */}
 			<div className="flex w-[52px] shrink-0 flex-col items-center justify-between py-3 px-1.5">
-				<div className="flex flex-col items-center gap-1.5">
-					<div className="mb-1 flex h-8 w-8 items-center justify-center">
+				<div className="flex flex-col items-center gap-1">
+					{/* Brand logo */}
+					<div className="mb-0.5 flex h-8 w-8 items-center justify-center text-sidebar-primary">
 						<Logo
 							enableRedirect
-							imageStyles="w-5 h-5 object-contain cursor-pointer opacity-90 hover:opacity-100 transition-opacity"
+							className="w-5 h-5 cursor-pointer"
 						/>
 					</div>
 
 					<button
 						onClick={toggle}
+						title={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
 						aria-label={isOpen ? 'Collapse sidebar' : 'Expand sidebar'}
 						aria-expanded={isOpen}
 						className={iconBtn}
@@ -122,19 +124,22 @@ const Sidebar = ({
 
 					<button
 						onClick={onNewChat}
+						title="New chat"
 						aria-label="New chat"
 						className={iconBtn}
 					>
 						<MessageSquarePlus className="h-4 w-4" />
 					</button>
 
+					<div className="my-1 h-px w-5 bg-sidebar-border" aria-hidden />
+
 					<Link
 						href="/documents"
-						aria-label="Documents"
 						title="Documents"
+						aria-label="Documents"
 						className={cn(
 							iconBtn,
-							pathname === '/documents' && 'bg-sidebar-accent text-sidebar-foreground-active',
+							pathname === '/documents' && 'bg-sidebar-accent text-sidebar-primary',
 						)}
 					>
 						<FileText className="h-4 w-4" />
@@ -142,11 +147,11 @@ const Sidebar = ({
 
 					<Link
 						href="/settings"
-						aria-label="Settings"
 						title="Settings"
+						aria-label="Settings"
 						className={cn(
 							iconBtn,
-							pathname === '/settings' && 'bg-sidebar-accent text-sidebar-foreground-active',
+							pathname === '/settings' && 'bg-sidebar-accent text-sidebar-primary',
 						)}
 					>
 						<Settings className="h-4 w-4" />
@@ -194,23 +199,29 @@ const Sidebar = ({
 				className={cn(
 					'flex flex-1 flex-col min-w-0 overflow-hidden',
 					'border-l border-sidebar-border',
-					'transition-opacity duration-200',
+					'transition-opacity duration-150',
 					!isOpen && 'pointer-events-none opacity-0',
 				)}
 			>
-				{/* Header */}
+				{/* Brand header */}
 				<div className="flex items-center justify-between px-3 pt-4 pb-3 shrink-0">
-					<span className="text-[10px] font-semibold tracking-widest uppercase text-sidebar-foreground/50">
-						Conversations
-					</span>
+					<div className="flex items-center gap-2">
+						<div className="flex h-6 w-6 items-center justify-center text-sidebar-primary">
+							<Logo className="w-5 h-5" />
+						</div>
+						<span className="text-[13px] font-semibold tracking-tight text-sidebar-foreground-active">
+							Vela
+						</span>
+					</div>
 
 					<button
 						onClick={onNewChat}
+						title="New chat"
 						aria-label="New chat"
 						className={cn(
-							'flex items-center gap-1.5 rounded px-2 py-1 cursor-pointer',
+							'flex items-center gap-1.5 rounded-md px-2 py-1 cursor-pointer',
 							'text-[11px] font-medium text-sidebar-primary',
-							'hover:bg-sidebar-accent transition-colors duration-100',
+							'hover:bg-sidebar-accent transition-all duration-150',
 						)}
 					>
 						<MessageSquarePlus className="h-3.5 w-3.5" />
@@ -229,14 +240,21 @@ const Sidebar = ({
 							onChange={(e) => setSearch(e.target.value)}
 							aria-label="Search conversations"
 							className={cn(
-								'w-full h-7 rounded pl-7 pr-2 text-[12px]',
+								'w-full h-7 rounded-md pl-7 pr-2 text-[12px]',
 								'bg-sidebar-accent border border-sidebar-border',
 								'text-sidebar-foreground-active placeholder:text-sidebar-foreground/35',
 								'outline-none focus:ring-1 focus:ring-sidebar-primary/40 focus:border-sidebar-primary/40',
-								'transition-colors duration-100',
+								'transition-all duration-150',
 							)}
 						/>
 					</div>
+				</div>
+
+				{/* Section label */}
+				<div className="px-3 pb-1 shrink-0">
+					<span className="text-[10px] font-semibold tracking-widest uppercase text-sidebar-foreground/40">
+						Recent
+					</span>
 				</div>
 
 				{/* Conversation list */}
@@ -269,15 +287,15 @@ const Sidebar = ({
 													}
 													title={chat.title || 'Untitled Chat'}
 													className={cn(
-														'relative group flex items-center gap-2 rounded px-2 py-1.5 text-[13px] min-w-0',
-														'transition-colors duration-100',
+														'relative group flex items-center gap-2 rounded-md px-2 py-1.5 text-[13px] min-w-0',
+														'transition-all duration-150',
 														isActive
 															? 'bg-sidebar-accent text-sidebar-foreground-active font-medium'
-															: 'text-sidebar-foreground hover:bg-sidebar-accent/70 hover:text-sidebar-foreground-active',
+															: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground-active',
 													)}
 												>
 													{isActive && (
-														<span className="absolute left-0 top-1/2 -translate-y-1/2 h-3.5 w-0.5 rounded-r-full bg-sidebar-primary" />
+														<span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary" />
 													)}
 													<span className="line-clamp-1 flex-1 text-left pl-1">
 														{chat.title || 'Untitled Chat'}
@@ -326,7 +344,7 @@ const RowMenuWrapper = ({
 		<div
 			className={cn(
 				'shrink-0 w-5 h-5 flex items-center justify-center',
-				'opacity-0 transition-opacity duration-100',
+				'opacity-0 transition-opacity duration-150',
 				shouldShow && 'opacity-100',
 			)}
 			onClick={(e) => {

@@ -46,7 +46,7 @@ export default function EmptyState({
 			<div className="flex flex-col items-center gap-4">
 				<div className="relative">
 					<div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20 shadow-glow">
-						<Logo imageStyles="w-9 h-9 object-contain" />
+						<Logo className="w-9 h-9 text-primary" />
 					</div>
 					<span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-glow-sm">
 						<Sparkles className="h-2.5 w-2.5 text-white" />

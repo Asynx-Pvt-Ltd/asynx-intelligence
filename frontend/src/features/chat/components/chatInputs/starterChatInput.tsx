@@ -143,8 +143,8 @@ const StarterChatInput = () => {
 		<div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4">
 			{/* Hero */}
 			<div className="flex flex-col items-center gap-5 text-center animate-fade-up pt-2">
-				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
-					<Logo imageStyles="w-6 h-6 object-contain" />
+				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-sm text-primary">
+					<Logo className="w-6 h-6" />
 				</div>
 
 				<div className="space-y-2">
@@ -185,8 +185,8 @@ const StarterChatInput = () => {
 							className={cn(
 								'flex flex-col items-start gap-2 rounded-lg p-4 cursor-pointer text-left',
 								'border border-border bg-card',
-								'hover:border-primary/30 hover:bg-primary-subtle',
-								'transition-colors duration-150',
+								'hover:border-primary/25 hover:bg-sidebar-accent',
+								'transition-all duration-150',
 								'disabled:pointer-events-none disabled:opacity-40',
 							)}
 						>
