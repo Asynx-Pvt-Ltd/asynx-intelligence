@@ -10,18 +10,18 @@ const HomeNavbar = ({ className }: HomeNavbarProps) => {
 	return (
 		<header
 			className={cn(
-				'flex h-12 items-center justify-between px-4',
+				'flex h-12 items-center justify-between px-5',
 				'border-b border-border bg-background',
 				className,
 			)}
 		>
-			<span className="text-sm font-semibold tracking-tight text-foreground">
+			<span className="text-[13px] font-semibold tracking-tight text-foreground">
 				Aria
 			</span>
 
-			<p className="text-[11px] text-muted-foreground/40">
-				An Asynx Engineering product
-			</p>
+			<span className="text-[11px] text-muted-foreground/50 tracking-wide">
+				Asynx Intelligence
+			</span>
 		</header>
 	);
 };

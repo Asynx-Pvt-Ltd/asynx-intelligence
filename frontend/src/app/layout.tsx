@@ -1,19 +1,19 @@
 import { cn } from '@/src/lib/utils';
 import { ClerkProvider } from '@clerk/nextjs';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Inter, JetBrains_Mono } from 'next/font/google';
 import type React from 'react';
 import { ThemeProvider } from '../components/providers/themeProvider';
 import './globals.css';
 
-const geist = Geist({
+const inter = Inter({
 	subsets: ['latin'],
-	variable: '--font-geist',
+	variable: '--font-inter',
 	display: 'swap',
 });
 
-const geistMono = Geist_Mono({
+const jetbrainsMono = JetBrains_Mono({
 	subsets: ['latin'],
-	variable: '--font-geist-mono',
+	variable: '--font-jetbrains-mono',
 	display: 'swap',
 });
 
@@ -31,11 +31,11 @@ export default async function RootLayout({
 		<ClerkProvider>
 			<html
 				lang="en"
-				className={cn(geist.variable, geistMono.variable)}
+				className={cn(inter.variable, jetbrainsMono.variable)}
 				suppressHydrationWarning
 			>
 				<body className="font-sans antialiased">
-					<ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+					<ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
 						{children}
 					</ThemeProvider>
 				</body>

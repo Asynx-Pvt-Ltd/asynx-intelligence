@@ -1,5 +1,5 @@
-const Page = () => {
-	return <div>Page</div>;
-};
+import DocumentsView from '@/src/features/documents/components/documentsView';
 
-export default Page;
+export default function Page() {
+	return <DocumentsView />;
+}

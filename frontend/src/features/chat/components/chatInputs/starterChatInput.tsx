@@ -20,16 +20,19 @@ const SUGGESTED_PROMPTS = [
 	{
 		icon: FileText,
 		label: 'Summarize a document',
+		description: 'Extract key points from any file',
 		prompt: 'Summarize the key points from the document I uploaded',
 	},
 	{
 		icon: BarChart2,
 		label: 'Analyze data',
+		description: 'Spot trends and patterns instantly',
 		prompt: 'Analyze the trends and patterns in this dataset',
 	},
 	{
 		icon: MessageSquare,
 		label: 'Draft a response',
+		description: 'Write professional communications',
 		prompt: 'Help me draft a professional response to this email',
 	},
 ];
@@ -137,26 +140,25 @@ const StarterChatInput = () => {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-2xl flex-col items-center gap-8">
+		<div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4">
 			{/* Hero */}
-			<div className="flex flex-col items-center gap-4 text-center animate-fade-up">
-				<Logo
-					className="border border-border w-12 h-12 rounded-2xl p-2 bg-card shadow-sm"
-					imageStyles="w-full h-full object-contain"
-				/>
+			<div className="flex flex-col items-center gap-5 text-center animate-fade-up pt-2">
+				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-sm">
+					<Logo imageStyles="w-6 h-6 object-contain" />
+				</div>
 
-				<div className="space-y-1.5">
-					<h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-foreground">
-						Aria
+				<div className="space-y-2">
+					<h1 className="text-2xl font-semibold tracking-tight text-foreground">
+						How can I help you today?
 					</h1>
-					<p className="text-sm text-muted-foreground max-w-xs">
-						Your intelligent work assistant. Ask anything, analyze documents, and get answers instantly.
+					<p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
+						Ask anything, analyze documents, or get instant answers from your knowledge base.
 					</p>
 				</div>
 			</div>
 
 			{/* Input */}
-			<div className="w-full animate-fade-up" style={{ animationDelay: '60ms' }}>
+			<div className="w-full animate-fade-up" style={{ animationDelay: '50ms' }}>
 				<ChatInput
 					onSubmit={handleCreateConversation}
 					onFilesSelected={handleFilesSelected}
@@ -168,10 +170,10 @@ const StarterChatInput = () => {
 				/>
 			</div>
 
-			{/* Suggested prompts */}
+			{/* Suggestion cards */}
 			<div
-				className="flex flex-wrap justify-center gap-1.5 animate-fade-up"
-				style={{ animationDelay: '120ms' }}
+				className="grid grid-cols-1 gap-2 sm:grid-cols-3 animate-fade-up"
+				style={{ animationDelay: '100ms' }}
 			>
 				{SUGGESTED_PROMPTS.map((item) => {
 					const Icon = item.icon;
@@ -181,16 +183,24 @@ const StarterChatInput = () => {
 							onClick={() => setDefaultPrompt(item.prompt)}
 							disabled={isSubmitting}
 							className={cn(
-								'flex items-center gap-2 rounded-lg px-3 py-2 cursor-pointer',
+								'flex flex-col items-start gap-2 rounded-lg p-4 cursor-pointer text-left',
 								'border border-border bg-card',
-								'text-[13px] text-muted-foreground',
-								'hover:border-primary/30 hover:bg-primary-subtle hover:text-foreground',
+								'hover:border-primary/30 hover:bg-primary-subtle',
 								'transition-colors duration-150',
-								'disabled:pointer-events-none disabled:opacity-50',
+								'disabled:pointer-events-none disabled:opacity-40',
 							)}
 						>
-							<Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
-							<span>{item.label}</span>
+							<div className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background">
+								<Icon className="h-3.5 w-3.5 text-muted-foreground" />
+							</div>
+							<div>
+								<p className="text-[13px] font-medium text-foreground">
+									{item.label}
+								</p>
+								<p className="mt-0.5 text-[12px] text-muted-foreground leading-relaxed">
+									{item.description}
+								</p>
+							</div>
 						</button>
 					);
 				})}

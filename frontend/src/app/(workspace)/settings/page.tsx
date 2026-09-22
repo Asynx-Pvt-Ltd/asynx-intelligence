@@ -1,5 +1,5 @@
-const Page = () => {
-	return <div>Page</div>;
-};
+import SettingsView from '@/src/features/settings/components/settingsView';
 
-export default Page;
+export default function Page() {
+	return <SettingsView />;
+}

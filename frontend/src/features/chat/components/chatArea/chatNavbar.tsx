@@ -98,11 +98,10 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 		<motion.header
 			initial={{ opacity: 0, y: -4 }}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.2, ease: [0.25, 0.46, 0.45, 0.94] }}
+			transition={{ duration: 0.18, ease: [0.25, 0.46, 0.45, 0.94] }}
 			className={cn(
-				'flex h-12 items-center justify-between gap-4 px-4',
-				'bg-background/80 backdrop-blur-xl',
-				'border-b border-border',
+				'flex h-12 items-center justify-between gap-4 px-5',
+				'bg-background border-b border-border',
 				className,
 			)}
 		>

@@ -25,7 +25,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 		if (idx !== -1 && idx + 1 < segs.length) chatId = segs[idx + 1];
 	}
 
-	/* Global keyboard shortcuts */
 	useEffect(() => {
 		const handler = (e: KeyboardEvent) => {
 			const isMac = navigator.platform.includes('Mac');
@@ -54,15 +53,13 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 					'relative flex flex-1 flex-col min-w-0 overflow-hidden',
 					'bg-background',
 					'transition-[border-radius] duration-300 ease-[cubic-bezier(0.25,0.46,0.45,0.94)]',
-					isOpen
-						? 'rounded-tl-2xl rounded-bl-2xl'
-						: 'rounded-tl-none rounded-bl-none',
+					isOpen ? 'rounded-tl-lg' : 'rounded-tl-none',
 				)}
 			>
-				{/* Inset ring for depth illusion */}
+				{/* Subtle top-left border highlight when sidebar is open */}
 				{isOpen && (
 					<div
-						className="pointer-events-none absolute inset-0 rounded-tl-2xl rounded-bl-2xl ring-1 ring-inset ring-white/[0.04] z-10"
+						className="pointer-events-none absolute inset-0 rounded-tl-lg ring-1 ring-inset ring-black/[0.03] z-10"
 						aria-hidden
 					/>
 				)}
