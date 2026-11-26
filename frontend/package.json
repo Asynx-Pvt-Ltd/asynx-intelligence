@@ -7,10 +7,11 @@
 		"pnpm": ">=9.0.0"
 	},
 	"scripts": {
-		"dev": "next dev",
-		"build": "next build",
+		"dev": "next dev --webpack",
+		"build": "next build --webpack",
 		"start": "next start",
-		"lint": "next lint"
+		"lint": "next lint",
+		"typecheck": "tsc --noEmit"
 	},
 	"dependencies": {
 		"@assistant-ui/react": "^0.15.14",
