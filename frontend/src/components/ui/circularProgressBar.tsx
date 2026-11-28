@@ -1,4 +1,4 @@
-import { UploadingFile } from '@/src/features/documents/components/documentUploader';
+import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
 import { Check, Circle, X } from 'lucide-react';
 
 function CircularProgress({

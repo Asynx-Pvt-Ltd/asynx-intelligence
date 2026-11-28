@@ -8,6 +8,9 @@ interface LogoProps {
 	enableRedirect?: boolean;
 }
 
+/**
+ * Bespoke geometric prism mark for Asynx Intelligence.
+ */
 export default function Logo({ className, enableRedirect = false }: LogoProps) {
 	const router = useRouter();
 
@@ -18,6 +21,14 @@ export default function Logo({ className, enableRedirect = false }: LogoProps) {
 				if (enableRedirect) router.push('/');
 			}}
 			role={enableRedirect ? 'button' : undefined}
+			tabIndex={enableRedirect ? 0 : undefined}
+			onKeyDown={(e) => {
+				if (enableRedirect && (e.key === 'Enter' || e.key === ' ')) {
+					e.preventDefault();
+					router.push('/');
+				}
+			}}
+			aria-label={enableRedirect ? 'Asynx Intelligence Home' : undefined}
 			style={enableRedirect ? { cursor: 'pointer' } : undefined}
 		>
 			<svg
@@ -25,20 +36,17 @@ export default function Logo({ className, enableRedirect = false }: LogoProps) {
 				fill="none"
 				xmlns="http://www.w3.org/2000/svg"
 				className="w-full h-full"
-				aria-label="Vela"
+				aria-label="Asynx Intelligence"
 			>
 				<path
-					d="M4.5 20L12 4L19.5 20"
+					d="M12 3.25L20.75 12L12 20.75L3.25 12L12 3.25Z"
 					stroke="currentColor"
-					strokeWidth="2.1"
-					strokeLinecap="round"
+					strokeWidth="1.9"
 					strokeLinejoin="round"
 				/>
 				<path
-					d="M7.5 13.5H16.5"
-					stroke="currentColor"
-					strokeWidth="2.1"
-					strokeLinecap="round"
+					d="M12 7.75L16.25 12L12 16.25L7.75 12L12 7.75Z"
+					fill="currentColor"
 				/>
 			</svg>
 		</div>

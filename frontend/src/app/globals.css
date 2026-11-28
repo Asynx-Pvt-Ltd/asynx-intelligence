@@ -5,146 +5,149 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ═══════════════════════════════════════════════════════════════
-   VELA BY ASYNX ENGINEERING — Enterprise Design Token System
-   Brand   : #2563FF
-   Sidebar : White #FFFFFF / Hover #F7FAFC
-   Canvas  : White #FFFFFF / Slate #F8FAFC
-   Font    : Inter (ui) · JetBrains Mono (code)
+   ASYNX INTELLIGENCE — Editorial Enterprise Design Token System
+   Light   : Warm Alabaster #FAF9F7 / Elevated #FFFFFF / Sidebar #F3F2EF
+   Dark    : Deep Obsidian #0C0E12 / Elevated #13161C / Sidebar #101217
+   Accent  : Cobalt-Sapphire (#1D4ED8 light · #4F83FF dark)
+   Fonts   : Inter (ui) · Newsreader (editorial display) · JetBrains Mono (code)
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Light mode ─────────────────────────────────────────────── */
 :root {
 	/* Surfaces */
-	--background: #ffffff;
-	--foreground: #0f172a;
+	--background: #faf9f7;
+	--foreground: #14161a;
 
 	--card: #ffffff;
-	--card-foreground: #0f172a;
+	--card-foreground: #14161a;
 
 	--popover: #ffffff;
-	--popover-foreground: #0f172a;
+	--popover-foreground: #14161a;
 
-	/* Accent — Brand Blue */
-	--primary: #2563ff;
+	/* Accent — Asynx Cobalt-Sapphire */
+	--primary: #1d4ed8;
 	--primary-foreground: #ffffff;
-	--primary-subtle: rgba(37, 99, 255, 0.06);
-	--primary-border: rgba(37, 99, 255, 0.16);
+	--primary-subtle: rgba(29, 78, 216, 0.07);
+	--primary-border: rgba(29, 78, 216, 0.2);
 
-	--secondary: #f1f5f9;
-	--secondary-foreground: #0f172a;
+	--secondary: #efece6;
+	--secondary-foreground: #14161a;
 
-	--muted: #f1f5f9;
-	--muted-foreground: #64748b;
+	--muted: #efece6;
+	--muted-foreground: #5f6570;
 
-	--accent: #f1f5f9;
-	--accent-foreground: #0f172a;
+	--accent: #f3f2ef;
+	--accent-foreground: #14161a;
 
 	--destructive: #dc2626;
 	--destructive-foreground: #ffffff;
 
-	--border: #e2e8f0;
-	--input: #e2e8f0;
-	--ring: rgba(37, 99, 255, 0.28);
+	--border: #e4e2dc;
+	--input: #e4e2dc;
+	--ring: rgba(29, 78, 216, 0.28);
 
-	--radius: 0.375rem;
+	--radius: 0.5rem;
 
-	/* Shadows */
-	--shadow-xs: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
-	--shadow-sm: 0 1px 3px 0 rgba(15, 23, 42, 0.06), 0 1px 2px -1px rgba(15, 23, 42, 0.04);
-	--shadow-md: 0 4px 8px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
-	--shadow-lg: 0 10px 24px -4px rgba(15, 23, 42, 0.1), 0 4px 8px -3px rgba(15, 23, 42, 0.06);
-	--shadow-xl: 0 20px 40px -8px rgba(15, 23, 42, 0.12), 0 8px 16px -6px rgba(15, 23, 42, 0.06);
-	--shadow-float: 0 2px 8px rgba(15, 23, 42, 0.06), 0 0 0 1px rgba(15, 23, 42, 0.06);
+	/* Shadows — calm tactile elevation */
+	--shadow-xs: 0 1px 2px 0 rgba(20, 22, 26, 0.04);
+	--shadow-sm: 0 1px 3px 0 rgba(20, 22, 26, 0.06), 0 1px 2px -1px rgba(20, 22, 26, 0.04);
+	--shadow-md: 0 4px 12px -2px rgba(20, 22, 26, 0.07), 0 2px 4px -2px rgba(20, 22, 26, 0.04);
+	--shadow-lg: 0 12px 28px -6px rgba(20, 22, 26, 0.09), 0 4px 10px -4px rgba(20, 22, 26, 0.05);
+	--shadow-xl: 0 22px 44px -10px rgba(20, 22, 26, 0.12), 0 8px 18px -6px rgba(20, 22, 26, 0.06);
+	--shadow-float: 0 2px 10px rgba(20, 22, 26, 0.05), 0 0 0 1px rgba(20, 22, 26, 0.06);
+	--shadow-glow-sm: 0 0 0 3px rgba(29, 78, 216, 0.12);
 
-	/* Sidebar — Light (white, B2B professional) */
-	--sidebar: #ffffff;
-	--sidebar-foreground: #64748b;
-	--sidebar-foreground-active: #0f172a;
-	--sidebar-primary: #2563ff;
+	/* Sidebar — Quiet Warm Stone */
+	--sidebar: #f3f2ef;
+	--sidebar-foreground: #5f6570;
+	--sidebar-foreground-active: #14161a;
+	--sidebar-primary: #1d4ed8;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #f7fafc;
-	--sidebar-accent-foreground: #0f172a;
-	--sidebar-border: #e8edf2;
-	--sidebar-ring: rgba(37, 99, 255, 0.25);
+	--sidebar-accent: #eae8e3;
+	--sidebar-accent-foreground: #14161a;
+	--sidebar-border: #e4e2dc;
+	--sidebar-ring: rgba(29, 78, 216, 0.25);
 
 	/* Chat-specific */
-	--chat-screen-bg: #f8fafc;
-	--chat-message-user-bg: #f1f5f9;
-	--chat-message-user-text: #0f172a;
-	--chat-message-user-border: #e2e8f0;
+	--chat-screen-bg: #faf9f7;
+	--chat-message-user-bg: #f0eee9;
+	--chat-message-user-text: #14161a;
+	--chat-message-user-border: #e4e2dc;
 	--chat-input-bg: #ffffff;
-	--chat-input-border: #e2e8f0;
+	--chat-input-border: #dfddd6;
 
 	/* Animation easings */
-	--ease-spring: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+	--ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 	--ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
 	/* Font variables */
 	--font-sans: var(--font-inter), 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+	--font-serif: var(--font-newsreader), 'Newsreader', ui-serif, Georgia, Cambria, serif;
 	--font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
 }
 
 /* ── Dark mode ──────────────────────────────────────────────── */
 .dark {
-	/* Surfaces — slate-900 territory */
-	--background: #0f172a;
-	--foreground: #f8fafc;
+	/* Surfaces — Deep Obsidian */
+	--background: #0c0e12;
+	--foreground: #f2f4f7;
 
-	--card: #1e293b;
-	--card-foreground: #f8fafc;
+	--card: #13161c;
+	--card-foreground: #f2f4f7;
 
-	--popover: #1e293b;
-	--popover-foreground: #f8fafc;
+	--popover: #161a22;
+	--popover-foreground: #f2f4f7;
 
-	/* Accent — blue for dark backgrounds */
-	--primary: #3b82f6;
+	/* Accent — Cobalt-Sapphire for dark canvases */
+	--primary: #4f83ff;
 	--primary-foreground: #ffffff;
-	--primary-subtle: rgba(59, 130, 246, 0.12);
-	--primary-border: rgba(59, 130, 246, 0.25);
+	--primary-subtle: rgba(79, 131, 255, 0.12);
+	--primary-border: rgba(79, 131, 255, 0.28);
 
-	--secondary: #1e293b;
-	--secondary-foreground: #f8fafc;
+	--secondary: #1a1e26;
+	--secondary-foreground: #f2f4f7;
 
-	--muted: #1e293b;
-	--muted-foreground: #94a3b8;
+	--muted: #1a1e26;
+	--muted-foreground: #949ba8;
 
-	--accent: #1e293b;
-	--accent-foreground: #f8fafc;
+	--accent: #1a1e26;
+	--accent-foreground: #f2f4f7;
 
 	--destructive: #f87171;
-	--destructive-foreground: #0f172a;
+	--destructive-foreground: #0c0e12;
 
-	--border: #334155;
-	--input: #334155;
-	--ring: rgba(59, 130, 246, 0.35);
+	--border: #232934;
+	--input: #232934;
+	--ring: rgba(79, 131, 255, 0.36);
 
 	/* Shadows (dark) */
-	--shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-	--shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.45), 0 1px 2px -1px rgba(0, 0, 0, 0.3);
-	--shadow-md: 0 4px 8px -2px rgba(0, 0, 0, 0.5), 0 2px 4px -2px rgba(0, 0, 0, 0.35);
-	--shadow-lg: 0 10px 24px -4px rgba(0, 0, 0, 0.6), 0 4px 8px -3px rgba(0, 0, 0, 0.4);
-	--shadow-xl: 0 20px 40px -8px rgba(0, 0, 0, 0.7), 0 8px 16px -6px rgba(0, 0, 0, 0.5);
-	--shadow-float: 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+	--shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.45);
+	--shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.5), 0 1px 2px -1px rgba(0, 0, 0, 0.35);
+	--shadow-md: 0 4px 12px -2px rgba(0, 0, 0, 0.55), 0 2px 4px -2px rgba(0, 0, 0, 0.4);
+	--shadow-lg: 0 12px 28px -4px rgba(0, 0, 0, 0.65), 0 4px 10px -3px rgba(0, 0, 0, 0.45);
+	--shadow-xl: 0 22px 44px -8px rgba(0, 0, 0, 0.75), 0 8px 18px -6px rgba(0, 0, 0, 0.55);
+	--shadow-float: 0 4px 14px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.06);
+	--shadow-glow-sm: 0 0 0 3px rgba(79, 131, 255, 0.18);
 
-	/* Sidebar — dark in dark mode */
-	--sidebar: #111827;
-	--sidebar-foreground: #6b7280;
-	--sidebar-foreground-active: #f9fafb;
-	--sidebar-primary: #3b82f6;
+	/* Sidebar — Obsidian rail */
+	--sidebar: #101217;
+	--sidebar-foreground: #8b93a2;
+	--sidebar-foreground-active: #f2f4f7;
+	--sidebar-primary: #4f83ff;
 	--sidebar-primary-foreground: #ffffff;
-	--sidebar-accent: #1f2937;
-	--sidebar-accent-foreground: #f9fafb;
-	--sidebar-border: #1f2937;
-	--sidebar-ring: rgba(59, 130, 246, 0.3);
+	--sidebar-accent: #1a1e26;
+	--sidebar-accent-foreground: #f2f4f7;
+	--sidebar-border: #1f242e;
+	--sidebar-ring: rgba(79, 131, 255, 0.32);
 
 	/* Chat */
-	--chat-screen-bg: #0f172a;
-	--chat-message-user-bg: #1e293b;
-	--chat-message-user-text: #f8fafc;
-	--chat-message-user-border: #334155;
-	--chat-input-bg: #1e293b;
-	--chat-input-border: #334155;
+	--chat-screen-bg: #0c0e12;
+	--chat-message-user-bg: #1a1f29;
+	--chat-message-user-text: #f2f4f7;
+	--chat-message-user-border: #272e3b;
+	--chat-input-bg: #151921;
+	--chat-input-border: #262d3a;
 }
 
 /* ── Tailwind theme inline mapping ──────────────────────────── */
@@ -191,17 +194,18 @@
 	--color-chat-input: var(--chat-input-bg);
 	--color-chat-input-border: var(--chat-input-border);
 
-	/* Font stacks — reference the CSS vars defined in :root */
+	/* Font stacks */
 	--font-sans: var(--font-sans);
-	--font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
+	--font-serif: var(--font-serif);
+	--font-mono: var(--font-mono);
 
 	/* Border radius */
-	--radius-xs: calc(var(--radius) - 2px);
-	--radius-sm: var(--radius);
-	--radius-md: calc(var(--radius) + 2px);
-	--radius-lg: calc(var(--radius) + 4px);
-	--radius-xl: calc(var(--radius) + 8px);
-	--radius-2xl: calc(var(--radius) * 2);
+	--radius-xs: calc(var(--radius) - 4px);
+	--radius-sm: calc(var(--radius) - 2px);
+	--radius-md: var(--radius);
+	--radius-lg: calc(var(--radius) + 2px);
+	--radius-xl: calc(var(--radius) + 4px);
+	--radius-2xl: calc(var(--radius) + 8px);
 	--radius-full: 9999px;
 
 	/* Shadows */
@@ -211,6 +215,7 @@
 	--shadow-lg: var(--shadow-lg);
 	--shadow-xl: var(--shadow-xl);
 	--shadow-float: var(--shadow-float);
+	--shadow-glow-sm: var(--shadow-glow-sm);
 
 	/* Animation durations */
 	--duration-instant: 80ms;
@@ -244,7 +249,7 @@
 	}
 
 	::selection {
-		background: rgba(37, 99, 255, 0.10);
+		background: color-mix(in oklab, var(--primary) 16%, transparent);
 		color: var(--foreground);
 	}
 
@@ -264,38 +269,63 @@
 
 /* ── Keyframe animations ─────────────────────────────────────── */
 @keyframes shimmer {
-	0% { background-position: -200% 0; }
-	100% { background-position: 200% 0; }
+	0% {
+		background-position: -200% 0;
+	}
+	100% {
+		background-position: 200% 0;
+	}
 }
 
 @keyframes cursor-blink {
-	0%, 100% { opacity: 1; }
-	50% { opacity: 0; }
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0;
+	}
 }
 
 @keyframes fade-up {
-	from { opacity: 0; transform: translateY(6px); }
-	to { opacity: 1; transform: translateY(0); }
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
 }
 
 @keyframes fade-in {
-	from { opacity: 0; }
-	to { opacity: 1; }
-}
-
-@keyframes slide-in-left {
-	from { opacity: 0; transform: translateX(-8px); }
-	to { opacity: 1; transform: translateX(0); }
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
+	}
 }
 
 @keyframes typing-dot {
-	0%, 80%, 100% { transform: scale(0.75); opacity: 0.4; }
-	40% { transform: scale(1); opacity: 1; }
+	0%,
+	80%,
+	100% {
+		transform: scale(0.75);
+		opacity: 0.4;
+	}
+	40% {
+		transform: scale(1);
+		opacity: 1;
+	}
 }
 
 /* ── Utility classes ─────────────────────────────────────────── */
 @layer utilities {
-	/* Shimmer loading skeleton */
+	.font-heading {
+		font-family: var(--font-serif);
+	}
+
 	.shimmer {
 		background: linear-gradient(
 			90deg,
@@ -307,7 +337,6 @@
 		animation: shimmer 1.8s ease-in-out infinite;
 	}
 
-	/* Streaming cursor */
 	.cursor-blink::after {
 		content: '▋';
 		display: inline-block;
@@ -318,30 +347,41 @@
 		vertical-align: baseline;
 	}
 
-	/* Typing indicator dots */
-	.typing-dot { animation: typing-dot 1.4s ease-in-out infinite; }
-	.typing-dot:nth-child(2) { animation-delay: 0.16s; }
-	.typing-dot:nth-child(3) { animation-delay: 0.32s; }
-
-	/* Message entrance */
-	.animate-fade-up {
-		animation: fade-up 0.18s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+	.typing-dot {
+		animation: typing-dot 1.4s ease-in-out infinite;
+	}
+	.typing-dot:nth-child(2) {
+		animation-delay: 0.16s;
+	}
+	.typing-dot:nth-child(3) {
+		animation-delay: 0.32s;
 	}
 
-	/* Scrollbar */
-	.scrollbar-thin { scrollbar-width: thin; }
-	.scrollbar-none { scrollbar-width: none; }
-	.scrollbar-none::-webkit-scrollbar { display: none; }
+	.animate-fade-up {
+		animation: fade-up 0.16s cubic-bezier(0.16, 1, 0.3, 1) both;
+	}
 
-	/* Float shadow */
-	.shadow-float { box-shadow: var(--shadow-float); }
+	@media (prefers-reduced-motion: reduce) {
+		.animate-fade-up,
+		.shimmer,
+		.typing-dot,
+		.cursor-blink::after {
+			animation: none !important;
+		}
+	}
 
-	/* Text gradient — brand blue */
-	.text-gradient-primary {
-		background: linear-gradient(135deg, #2563ff 0%, #60a5fa 100%);
-		-webkit-background-clip: text;
-		-webkit-text-fill-color: transparent;
-		background-clip: text;
+	.scrollbar-thin {
+		scrollbar-width: thin;
+	}
+	.scrollbar-none {
+		scrollbar-width: none;
+	}
+	.scrollbar-none::-webkit-scrollbar {
+		display: none;
+	}
+
+	.shadow-float {
+		box-shadow: var(--shadow-float);
 	}
 }
 
@@ -358,12 +398,16 @@ html {
 	}
 
 	::-webkit-scrollbar {
-		width: 4px;
-		height: 4px;
+		width: 5px;
+		height: 5px;
 	}
 
-	::-webkit-scrollbar-track { background: transparent; }
-	::-webkit-scrollbar-corner { background: transparent; }
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-corner {
+		background: transparent;
+	}
 
 	::-webkit-scrollbar-thumb {
 		background: color-mix(in oklab, var(--muted-foreground) 25%, transparent);
@@ -376,7 +420,7 @@ html {
 	}
 }
 
-/* ── assistant-ui reset — strip default styles ───────────────── */
+/* ── assistant-ui reset ──────────────────────────────────────── */
 [data-aui-root] {
 	all: unset;
 	display: contents;
