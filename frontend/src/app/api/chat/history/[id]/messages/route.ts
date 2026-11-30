@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
+import { requireTenantAuth } from '@/src/lib/verifyTenant';
 
 const SERVER_URL = API_ENDPOINTS.SERVER_URL;
 
@@ -8,6 +9,9 @@ export async function POST(
 	context: { params: Promise<{ id: string }> },
 ) {
 	try {
+		const { error } = await requireTenantAuth();
+		if (error) return error;
+
 		const body = await request.json();
 		const { id } = await context.params;
 
@@ -50,6 +54,9 @@ export async function PATCH(
 	context: { params: Promise<{ id: string }> },
 ) {
 	try {
+		const { error } = await requireTenantAuth();
+		if (error) return error;
+
 		const body = await request.json();
 		const { id } = await context.params;
 

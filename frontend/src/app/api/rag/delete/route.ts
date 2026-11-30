@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
+import { requireTenantAuth } from '@/src/lib/verifyTenant';
 import { ragDeleteSchema } from '@/src/validations/rag.validator';
 import z from 'zod';
 
@@ -7,6 +8,9 @@ const API_BASE = API_ENDPOINTS.SERVER_URL;
 
 export async function DELETE(request: NextRequest) {
 	try {
+		const { error } = await requireTenantAuth();
+		if (error) return error;
+
 		const body = await request.json();
 
 		const parsed = ragDeleteSchema.safeParse(body);
