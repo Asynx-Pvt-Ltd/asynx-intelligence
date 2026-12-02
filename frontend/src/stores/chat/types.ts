@@ -11,4 +11,8 @@ export interface ChatSidebarStoreProps {
 	open: () => void;
 	close: () => void;
 	toggle: () => void;
+	isMobileOpen: boolean;
+	openMobile: () => void;
+	closeMobile: () => void;
+	toggleMobile: () => void;
 }

@@ -1,0 +1,167 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+import { cn } from '@/src/lib/utils';
+import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
+import type { Conversation } from '@/src/features/chat/types/chatHistory';
+
+type Group = { label: string; chats: Conversation[] };
+
+function groupByDate(chats: Conversation[]): Group[] {
+	const now = new Date();
+	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+	const yesterday = new Date(today);
+	yesterday.setDate(yesterday.getDate() - 1);
+	const sevenDaysAgo = new Date(today);
+	sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+
+	const groups: Group[] = [
+		{ label: 'Today', chats: [] },
+		{ label: 'Yesterday', chats: [] },
+		{ label: 'Last 7 days', chats: [] },
+		{ label: 'Older', chats: [] },
+	];
+
+	for (const chat of chats) {
+		const d = new Date(chat.updated_at || chat.created_at);
+		const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+		if (day >= today) groups[0].chats.push(chat);
+		else if (day >= yesterday) groups[1].chats.push(chat);
+		else if (day >= sevenDaysAgo) groups[2].chats.push(chat);
+		else groups[3].chats.push(chat);
+	}
+
+	return groups.filter((g) => g.chats.length > 0);
+}
+
+interface SidebarConversationListProps {
+	chats: Conversation[];
+	search: string;
+	pathname: string;
+	onSelectChat?: () => void;
+}
+
+export default function SidebarConversationList({
+	chats,
+	search,
+	pathname,
+	onSelectChat,
+}: SidebarConversationListProps) {
+	const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+	const filteredChats = chats.filter((c) =>
+		c.title?.toLowerCase().includes(search.toLowerCase()),
+	);
+	const groups = groupByDate(filteredChats);
+
+	if (groups.length === 0) {
+		return (
+			<p className="px-2 py-8 text-[12px] text-sidebar-foreground/60 text-center">
+				{search ? 'No matching threads' : 'No conversations yet'}
+			</p>
+		);
+	}
+
+	return (
+		<div className="space-y-4">
+			{groups.map((group) => (
+				<div key={group.label}>
+					<div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/50">
+						{group.label}
+					</div>
+
+					<div className="space-y-0.5">
+						{group.chats.map((chat, i) => {
+							const isActive = pathname === `/chat/${chat.id}`;
+							const isLastInGroup = i === group.chats.length - 1;
+							const isHovered = hoveredId === chat.id;
+
+							return (
+								<Link
+									key={chat.id}
+									href={
+										chat.model_name
+											? `/chat/${chat.id}?model=${encodeURIComponent(chat.model_name)}`
+											: `/chat/${chat.id}`
+									}
+									onClick={onSelectChat}
+									onMouseEnter={() => setHoveredId(chat.id)}
+									onMouseLeave={() =>
+										setHoveredId((p) => (p === chat.id ? null : p))
+									}
+									title={chat.title || 'Untitled Thread'}
+									className={cn(
+										'relative group flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] min-w-0',
+										'transition-colors duration-150',
+										isActive
+											? 'bg-sidebar-accent text-sidebar-foreground-active font-medium'
+											: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground-active',
+									)}
+								>
+									{isActive && (
+										<span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary" />
+									)}
+									<span className="line-clamp-1 flex-1 text-left pl-0.5">
+										{chat.title || 'Untitled Thread'}
+									</span>
+
+									<RowMenuWrapper
+										chatId={chat.id}
+										chatTitle={chat.title || ''}
+										isActive={isActive}
+										isLastInGroup={isLastInGroup}
+										isHovered={isHovered}
+									/>
+								</Link>
+							);
+						})}
+					</div>
+				</div>
+			))}
+		</div>
+	);
+}
+
+const RowMenuWrapper = ({
+	chatId,
+	chatTitle,
+	isActive,
+	isLastInGroup,
+	isHovered,
+}: {
+	chatId: string;
+	chatTitle: string;
+	isActive: boolean;
+	isLastInGroup: boolean;
+	isHovered: boolean;
+}) => {
+	const [menuOpen, setMenuOpen] = useState(false);
+	const shouldShow = isActive || isHovered || menuOpen;
+
+	return (
+		<div
+			className={cn(
+				'shrink-0 w-5 h-5 flex items-center justify-center',
+				'opacity-0 transition-opacity duration-150',
+				shouldShow && 'opacity-100',
+			)}
+			onClick={(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+			}}
+		>
+			<ConversationActionsMenu
+				conversationId={chatId}
+				currentTitle={chatTitle}
+				placement={isLastInGroup ? 'top' : 'bottom'}
+				className={cn(
+					'h-5 w-5 flex items-center justify-center rounded',
+					'text-sidebar-foreground/60 hover:text-sidebar-foreground-active hover:bg-sidebar-border',
+				)}
+				onOpenChange={setMenuOpen}
+			/>
+		</div>
+	);
+};

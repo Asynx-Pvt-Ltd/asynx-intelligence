@@ -1,27 +1,47 @@
 'use client';
 
 import { cn } from '@/src/lib/utils';
+import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
+import { PanelLeft } from 'lucide-react';
 
 interface HomeNavbarProps {
 	className?: string;
 }
 
 const HomeNavbar = ({ className }: HomeNavbarProps) => {
+	const openMobile = useChatSidebarStore((s) => s.openMobile);
+
 	return (
 		<header
 			className={cn(
-				'flex h-12 items-center justify-between px-5',
-				'border-b border-border bg-background',
+				'flex h-12 shrink-0 items-center justify-between px-4 md:px-5',
+				'border-b border-border bg-background/85 backdrop-blur-md',
 				className,
 			)}
 		>
-			<span className="text-[13px] font-semibold tracking-tight text-foreground">
-				Vela
-			</span>
+			<div className="flex items-center gap-2.5">
+				<button
+					type="button"
+					onClick={openMobile}
+					aria-label="Open navigation"
+					className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors md:hidden"
+				>
+					<PanelLeft className="h-4 w-4" />
+				</button>
 
-			<span className="text-[11px] text-muted-foreground/40 tracking-wide">
+				<span className="text-[13px] font-semibold tracking-tight text-foreground">
+					Asynx Intelligence
+				</span>
+			</div>
+
+			<a
+				href="https://asynx.in"
+				target="_blank"
+				rel="noopener noreferrer"
+				className="text-[11.5px] text-muted-foreground hover:text-foreground transition-colors tracking-wide"
+			>
 				Asynx Engineering
-			</span>
+			</a>
 		</header>
 	);
 };

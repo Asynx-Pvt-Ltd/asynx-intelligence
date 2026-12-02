@@ -15,7 +15,6 @@ import {
 	DropdownMenuTrigger,
 	DropdownMenuContent,
 	DropdownMenuItem,
-	DropdownMenuSeparator,
 } from '@/src/components/ui/dropdown-menu';
 import {
 	AlertDialog,
@@ -31,7 +30,7 @@ import { Input } from '@/src/components/ui/input';
 import {
 	updateConversation,
 	deleteConversation,
-} from '../../features/chat/lib/chatHistory';
+} from '@/src/features/chat/lib/chatHistory';
 import { useRouter } from 'next/navigation';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { cn } from '@/src/lib/utils';
@@ -130,10 +129,10 @@ export default function ConversationActionsMenu({
 						variant="ghost"
 						size="icon"
 						className={cn(
-							'h-8 w-8 rounded-full border border-transparent text-muted-foreground transition-all duration-fast ease-out-expo',
-							'hover:border-border hover:bg-accent/70 hover:text-foreground hover:shadow-sm',
+							'h-8 w-8 rounded-full border border-transparent text-muted-foreground transition-all duration-150 ease-out',
+							'hover:border-border hover:bg-accent/70 hover:text-foreground hover:shadow-xs',
 							'dark:hover:bg-accent/80 dark:hover:shadow-xs',
-							'data-[state=open]:border-primary-border data-[state=open]:bg-accent/80 data-[state=open]:text-foreground data-[state=open]:shadow-glow-sm',
+							'data-[state=open]:border-primary-border data-[state=open]:bg-accent/80 data-[state=open]:text-foreground',
 							className,
 						)}
 						aria-label="Conversation actions"
@@ -147,8 +146,7 @@ export default function ConversationActionsMenu({
 					side={side}
 					sideOffset={8}
 					className={cn(
-						'w-fit min-w-0 rounded-lg border border-border/80 bg-popover/95 p-1 text-popover-foreground shadow-lg backdrop-blur-xl',
-						'dark:border-white/8 dark:bg-popover/90 dark:shadow-float',
+						'w-fit min-w-36 rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-lg',
 					)}
 				>
 					<DropdownMenuItem
@@ -189,8 +187,7 @@ export default function ConversationActionsMenu({
 			>
 				<AlertDialogContent
 					className={cn(
-						'overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-0 text-card-foreground shadow-xl backdrop-blur-xl',
-						'dark:border-white/8 dark:bg-card/92 dark:shadow-float',
+						'overflow-hidden rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-xl',
 					)}
 				>
 					<div className="border-b border-border/70 bg-muted/30 px-6 py-5">
@@ -267,8 +264,8 @@ export default function ConversationActionsMenu({
 								void handleRenameSubmit();
 							}}
 							className={cn(
-								'rounded-xl bg-primary text-primary-foreground shadow-sm transition-all',
-								'hover:bg-primary/90 hover:shadow-glow-sm',
+								'rounded-lg bg-primary text-primary-foreground shadow-xs transition-colors',
+								'hover:bg-primary/90',
 								'disabled:opacity-70',
 							)}
 						>
@@ -291,8 +288,7 @@ export default function ConversationActionsMenu({
 			>
 				<AlertDialogContent
 					className={cn(
-						'overflow-hidden rounded-2xl border border-border/80 bg-card/95 p-0 text-card-foreground shadow-xl backdrop-blur-xl',
-						'dark:border-white/8 dark:bg-card/92 dark:shadow-float',
+						'overflow-hidden rounded-2xl border border-border bg-card p-0 text-card-foreground shadow-xl',
 					)}
 				>
 					<div className="border-b border-destructive/15 bg-destructive/6 px-6 py-5">
