@@ -1,10 +1,11 @@
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
 import type { Message } from '@/src/features/chat/types/chatTypes';
-import { Conversation, HistoryMessage } from '../types/chatHistory';
-import { AttachedFile } from '@/src/features/documents/types/documentTypes';
+import type { Conversation, HistoryMessage } from '../types/chatHistory';
+import type { AttachedFile } from '@/src/features/documents/types/documentTypes';
 
 const API_BASE = API_ENDPOINTS.NEXT_URL;
 
+/** Fetches all non-draft conversations for the active tenant. */
 export async function getConversations(): Promise<Conversation[]> {
 	const url = `${API_BASE}${API_ENDPOINTS.CHAT.HISTORY}`;
 
@@ -20,6 +21,7 @@ export async function getConversations(): Promise<Conversation[]> {
 	return res.json();
 }
 
+/** Fetches a single conversation and its persisted message history. */
 export async function getConversation(
 	conversationId: string,
 ): Promise<Conversation> {
@@ -38,6 +40,7 @@ export async function getConversation(
 	return res.json();
 }
 
+/** Creates a new conversation (optionally marked as a draft for pending PDF uploads). */
 export async function createConversation(payload: {
 	title: string;
 	is_draft?: boolean;
@@ -55,6 +58,7 @@ export async function createConversation(payload: {
 	return res.json();
 }
 
+/** Updates conversation metadata such as title, draft status, or linked vector index. */
 export async function updateConversation(
 	conversationId: string,
 	payload: {
@@ -80,6 +84,7 @@ export async function updateConversation(
 	return res.json();
 }
 
+/** Appends a user or assistant message to a persisted conversation. */
 export async function addConversationMessage(
 	conversationId: string,
 	payload: {
@@ -114,6 +119,7 @@ export async function addConversationMessage(
 	return res.json();
 }
 
+/** Permanently deletes a conversation and its associated records. */
 export async function deleteConversation(conversationId: string) {
 	const res = await fetch(
 		`${API_BASE}${API_ENDPOINTS.CHAT.HISTORY}/${conversationId}`,
@@ -130,6 +136,7 @@ export async function deleteConversation(conversationId: string) {
 	return res.json();
 }
 
+/** Removes an attached file reference from a persisted conversation message. */
 export async function deleteAttachedFileFromMessage({
 	conversationId,
 	messageId,
@@ -159,6 +166,7 @@ export async function deleteAttachedFileFromMessage({
 	return res.json();
 }
 
+/** Maps backend `HistoryMessage` records into UI-ready `Message` objects. */
 export function mapHistoryToUiMessages(messages: HistoryMessage[]): Message[] {
 	return messages.map((message) => ({
 		id: message.id,

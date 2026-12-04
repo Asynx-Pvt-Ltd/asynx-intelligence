@@ -2,21 +2,28 @@ export const CHAT_MODELS = [
 	{
 		provider: 'OPENAI',
 		options: [
-			{ label: 'GPT-5 Mini', value: 'gpt-5-mini' },
-			{ label: 'GPT-5.1', value: 'gpt-5.1' },
+			{
+				label: 'GPT-5 Mini',
+				value: 'gpt-5-mini',
+				description: 'Fast synthesis, triage & everyday drafting',
+			},
+			{
+				label: 'GPT-5.1',
+				value: 'gpt-5.1',
+				description: 'Deep analytical reasoning & complex problem-solving',
+			},
 		],
 	},
 	{
 		provider: 'ANTHROPIC',
 		options: [
-			// { label: 'Claude Opus 4.5', value: 'claude-opus-4.5' },
-			{ label: 'Claude Sonnet 4.5', value: 'claude-sonnet-4-5' },
+			{
+				label: 'Claude Sonnet 4.5',
+				value: 'claude-sonnet-4-5',
+				description: 'Nuanced long-form writing, code & document analysis',
+			},
 		],
 	},
-	// {
-	// 	provider: 'xAI',
-	// 	options: [{ label: 'Grok 4 Fast', value: 'grok-4-fast-non-reasoning' }],
-	// },
 ] as const;
 
 export type ChatModelGroup = (typeof CHAT_MODELS)[number];
@@ -32,3 +39,12 @@ export const FLAT_CHAT_MODELS = CHAT_MODELS.flatMap((group) =>
 		...option,
 	})),
 );
+
+/**
+ * Returns metadata for a chat model ID, falling back to the default model.
+ */
+export function getChatModelMeta(modelId?: string | null) {
+	return (
+		FLAT_CHAT_MODELS.find((m) => m.value === modelId) ?? FLAT_CHAT_MODELS[0]
+	);
+}

@@ -1,14 +1,26 @@
-import { AttachedFile } from '@/src/features/documents/types/documentTypes';
-import { UploadingFile } from '../../documents/components/documentUploader';
-import { ChatModel } from './chatModels';
+import type {
+	AttachedFile,
+	UploadingFile,
+} from '@/src/features/documents/types/documentTypes';
+import type { ChatModel } from './chatModels';
 
 export type MessageRole = 'system' | 'user' | 'assistant';
+
+export interface MessageUsage {
+	input_tokens?: number | null;
+	output_tokens?: number | null;
+	total_tokens?: number | null;
+}
 
 export interface Message {
 	id: string;
 	role: MessageRole;
 	content: string;
 	attached_files?: AttachedFile[];
+	reasoning_content?: string;
+	reasoning_duration_ms?: number;
+	model_name?: string;
+	usage?: MessageUsage;
 }
 
 export interface ChatRequest {
@@ -17,13 +29,13 @@ export interface ChatRequest {
 	model_name?: string;
 	vector_index?: string | null;
 	k?: number;
-	kwargs?: Record<string, any>;
+	kwargs?: Record<string, unknown>;
 }
 
 export interface ChatResponse {
 	content: string;
 	model_name: string;
-	usage?: Record<string, any> | null;
+	usage?: MessageUsage | null;
 	reasoning_content?: string | null;
 }
 
@@ -41,4 +53,5 @@ export interface StreamTokenChunk {
 export interface StreamResult {
 	fullContent: string;
 	fullReasoning: string;
+	aborted?: boolean;
 }

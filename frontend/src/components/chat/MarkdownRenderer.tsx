@@ -15,7 +15,7 @@ interface MarkdownRendererProps {
 const mdComponents: Components = {
 	p({ children }) {
 		return (
-			<p className="leading-7 [&:not(:first-child)]:mt-4 text-[15px]">
+			<p className="leading-[1.7] [&:not(:first-child)]:mt-4 text-[15px] text-foreground/90">
 				{children}
 			</p>
 		);
@@ -36,28 +36,28 @@ const mdComponents: Components = {
 	},
 	h3({ children }) {
 		return (
-			<h3 className="mt-4 mb-2 text-base font-semibold text-foreground">
+			<h3 className="mt-4 mb-2 text-[15.5px] font-semibold text-foreground">
 				{children}
 			</h3>
 		);
 	},
 	ul({ children }) {
 		return (
-			<ul className="mt-3 space-y-1.5 pl-5 list-disc marker:text-primary/60">
+			<ul className="mt-3 space-y-1.5 pl-5 list-disc marker:text-primary/65">
 				{children}
 			</ul>
 		);
 	},
 	ol({ children }) {
 		return (
-			<ol className="mt-3 space-y-1.5 pl-5 list-decimal marker:text-primary/60 marker:font-medium">
+			<ol className="mt-3 space-y-1.5 pl-5 list-decimal marker:text-primary/70 marker:font-medium">
 				{children}
 			</ol>
 		);
 	},
 	li({ children }) {
 		return (
-			<li className="text-[15px] leading-6 text-foreground/90">
+			<li className="text-[15px] leading-[1.65] text-foreground/90">
 				{children}
 			</li>
 		);
@@ -68,7 +68,7 @@ const mdComponents: Components = {
 		);
 	},
 	em({ children }) {
-		return <em className="italic text-foreground/80">{children}</em>;
+		return <em className="italic text-foreground/85">{children}</em>;
 	},
 	blockquote({ children }) {
 		return (
@@ -86,7 +86,7 @@ const mdComponents: Components = {
 				href={href}
 				target="_blank"
 				rel="noopener noreferrer"
-				className="text-primary underline decoration-primary/30 underline-offset-3 hover:decoration-primary transition-colors"
+				className="text-primary underline decoration-primary/35 underline-offset-3 hover:decoration-primary transition-colors"
 			>
 				{children}
 			</a>
@@ -94,14 +94,14 @@ const mdComponents: Components = {
 	},
 	table({ children }) {
 		return (
-			<div className="mt-4 overflow-x-auto rounded-lg border border-border">
-				<table className="w-full text-sm">{children}</table>
+			<div className="mt-4 overflow-x-auto rounded-xl border border-border bg-card">
+				<table className="w-full text-[13.5px]">{children}</table>
 			</div>
 		);
 	},
 	thead({ children }) {
 		return (
-			<thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
+			<thead className="bg-muted/70 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
 				{children}
 			</thead>
 		);
@@ -110,31 +110,28 @@ const mdComponents: Components = {
 		return <tr className="border-b border-border last:border-0">{children}</tr>;
 	},
 	th({ children }) {
-		return <th className="px-4 py-2.5 text-left font-medium">{children}</th>;
+		return <th className="px-4 py-2.5 text-left font-semibold">{children}</th>;
 	},
 	td({ children }) {
 		return (
-			<td className="px-4 py-2.5 text-foreground/80">{children}</td>
+			<td className="px-4 py-2.5 text-foreground/85 align-top">{children}</td>
 		);
 	},
 	code({ children, className: langClass }) {
-		// inline code
 		const isInline = !langClass;
 		if (isInline) {
 			return (
-				<code className="rounded-md bg-muted px-1.5 py-0.5 text-[13px] font-mono text-primary/90 border border-border/60">
+				<code className="rounded-md bg-muted px-1.5 py-0.5 text-[13px] font-mono text-primary border border-border/70">
 					{children}
 				</code>
 			);
 		}
-		// fenced code block — extract lang from className="language-xxx"
 		const lang = langClass?.replace('language-', '');
 		return (
 			<CodeBlock code={String(children).replace(/\n$/, '')} lang={lang} />
 		);
 	},
 	pre({ children }) {
-		// Let code handle its own rendering; pre is just a pass-through here
 		return <>{children}</>;
 	},
 };
@@ -145,12 +142,7 @@ export default function MarkdownRenderer({
 	className,
 }: MarkdownRendererProps) {
 	return (
-		<div
-			className={cn(
-				'prose-invert max-w-none text-foreground/90',
-				className,
-			)}
-		>
+		<div className={cn('max-w-none text-foreground', className)}>
 			<ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
 				{content}
 			</ReactMarkdown>

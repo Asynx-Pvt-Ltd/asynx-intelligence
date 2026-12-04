@@ -4,9 +4,14 @@ import type {
 	StreamTokenChunk,
 } from '@/src/features/chat/types/chatTypes';
 
+/**
+ * Streams an SSE chat completion response, invoking `onChunk` for incremental
+ * answer tokens and reasoning deltas until completion or cancellation.
+ */
 export async function streamChatResponse(
 	payload: ChatRequest,
 	onChunk?: (chunk: { token?: string; reasoning?: string }) => void,
+	signal?: AbortSignal,
 ): Promise<StreamResult> {
 	const response = await fetch('/api/chat/stream', {
 		method: 'POST',
@@ -14,6 +19,7 @@ export async function streamChatResponse(
 			'Content-Type': 'application/json',
 		},
 		body: JSON.stringify(payload),
+		signal,
 	});
 
 	if (!response.ok) {
@@ -53,7 +59,7 @@ export async function streamChatResponse(
 					const data = trimmed.slice(5).trim();
 
 					if (data === '[DONE]') {
-						return { fullContent, fullReasoning };
+						return { fullContent, fullReasoning, aborted: false };
 					}
 
 					const parsed = JSON.parse(data) as StreamTokenChunk;
@@ -69,8 +75,17 @@ export async function streamChatResponse(
 				}
 			}
 		}
+	} catch (error) {
+		if (
+			signal?.aborted ||
+			(error instanceof DOMException && error.name === 'AbortError')
+		) {
+			return { fullContent, fullReasoning, aborted: true };
+		}
+		throw error;
 	} finally {
 		reader.releaseLock();
 	}
-	return { fullContent, fullReasoning };
+
+	return { fullContent, fullReasoning, aborted: signal?.aborted ?? false };
 }

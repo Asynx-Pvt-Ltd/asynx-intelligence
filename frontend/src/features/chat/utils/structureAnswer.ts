@@ -1,145 +1,47 @@
-// import {
-// 	StructuredSection,
-// 	StructuredView,
-// } from '../types/structureAnswer.types';
-
-// export function structureAnswer(raw: string): StructuredView | null {
-// 	if (!raw.trim()) return null;
-
-// 	// 1) Try to parse JSON
-// 	try {
-// 		const parsed = JSON.parse(raw) as any;
-
-// 		if (
-// 			typeof parsed === 'object' &&
-// 			parsed !== null &&
-// 			typeof parsed.type === 'string'
-// 		) {
-// 			// It’s our structured JSON
-// 			const sections = Array.isArray(parsed.sections)
-// 				? parsed.sections.map((s: any) => ({
-// 						heading: String(s.heading ?? ''),
-// 						body: String(s.body ?? ''),
-// 					}))
-// 				: null;
-
-// 			const bullets = Array.isArray(parsed.bullets)
-// 				? parsed.bullets.map((b: any) => String(b))
-// 				: null;
-
-// 			return {
-// 				type: parsed.type,
-// 				title: parsed.title ?? undefined,
-// 				overview: undefined, // will be derived from sections if needed
-// 				sections,
-// 				bullets,
-// 				rawText: parsed.rawText ?? undefined,
-// 			};
-// 		}
-// 	} catch {
-// 		// Not JSON, fall through to text mode below
-// 	}
-
-// 	// 2) Fallback: treat as structured text (previous behavior)
-// 	const lines = raw
-// 		.split(/\r?\n/)
-// 		.map((l) => l.trim())
-// 		.filter(Boolean);
-
-// 	if (lines.length === 0) {
-// 		return null;
-// 	}
-
-// 	const [firstLine, ...restLines] = lines;
-// 	const title = firstLine || undefined;
-
-// 	const sections: StructuredSection[] = [];
-// 	let current: StructuredSection | null = null;
-
-// 	const headingRegex =
-// 		/^(overview|key ideas?|step-?by-?step|examples?|next steps?|limitations?)[:]?$/i;
-// 	const bulletRegex = /^[-*•]\s+/;
-
-// 	const bullets: string[] = [];
-
-// 	for (const line of restLines) {
-// 		if (headingRegex.test(line)) {
-// 			if (current) sections.push(current);
-// 			current = { heading: line.replace(/:$/, ''), body: '' };
-// 			continue;
-// 		}
-
-// 		if (bulletRegex.test(line)) {
-// 			bullets.push(line.replace(bulletRegex, '').trim());
-// 			continue;
-// 		}
-
-// 		if (!current) {
-// 			current = { heading: 'Details', body: line };
-// 		} else {
-// 			current.body = current.body ? `${current.body}\n${line}` : line;
-// 		}
-// 	}
-
-// 	if (current) sections.push(current);
-
-// 	const overviewSection = sections.find((s) => /^overview$/i.test(s.heading));
-// 	const overview = overviewSection?.body;
-
-// 	return {
-// 		type: 'explanation',
-// 		title,
-// 		overview,
-// 		sections,
-// 		bullets,
-// 		rawText: undefined,
-// 	};
-// }
-
-import {
+import type {
 	StructuredSection,
 	StructuredView,
 } from '../types/structureAnswer.types';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null;
+}
+
+/**
+ * Parses a raw assistant response (JSON or markdown) into a structured view model,
+ * returning `null` when the input is empty.
+ */
 export function structureAnswer(raw: string): StructuredView | null {
 	if (!raw.trim()) return null;
 
-	// 1) Try to parse JSON (keep this if you still sometimes get JSON)
 	try {
-		const parsed = JSON.parse(raw) as any;
+		const parsed: unknown = JSON.parse(raw);
 
-		if (
-			typeof parsed === 'object' &&
-			parsed !== null &&
-			typeof parsed.type === 'string'
-		) {
+		if (isRecord(parsed) && typeof parsed.type === 'string') {
 			const sections = Array.isArray(parsed.sections)
-				? parsed.sections.map((s: any) => ({
+				? parsed.sections.filter(isRecord).map((s) => ({
 						heading: String(s.heading ?? ''),
 						body: String(s.body ?? ''),
 					}))
 				: null;
 
 			const bullets = Array.isArray(parsed.bullets)
-				? parsed.bullets.map((b: any) => String(b))
+				? parsed.bullets.map((b) => String(b))
 				: null;
 
 			return {
-				type: parsed.type,
-				title: parsed.title ?? undefined,
+				type: parsed.type as StructuredView['type'],
+				title: typeof parsed.title === 'string' ? parsed.title : undefined,
 				overview: undefined,
 				sections,
 				bullets,
-				rawText: parsed.rawText ?? undefined,
+				rawText: typeof parsed.rawText === 'string' ? parsed.rawText : undefined,
 			};
 		}
 	} catch {
-		// Not JSON, fall through to markdown mode below
+		/* Not JSON, fall through to markdown parsing */
 	}
 
-	// 2) Markdown-based structured text (stream-friendly)
-
-	// Split into non-empty trimmed lines
 	const lines = raw
 		.split(/\r?\n/)
 		.map((l) => l.trim())
@@ -149,31 +51,26 @@ export function structureAnswer(raw: string): StructuredView | null {
 		return null;
 	}
 
-	// Title: first line starting with "# " if present, otherwise just first line
 	let title: string | undefined;
-	let startIndex = 0;
+	const startIndex = 1;
 
 	if (lines[0].startsWith('# ')) {
 		title = lines[0].slice(2).trim() || undefined;
-		startIndex = 1;
 	} else {
 		title = lines[0] || undefined;
-		startIndex = 1;
 	}
 
 	const sections: StructuredSection[] = [];
 	const bullets: string[] = [];
 
 	let currentSection: StructuredSection | null = null;
-	let overviewLines: string[] = [];
-	let inOverview = true; // until we see first "## "
+	const overviewLines: string[] = [];
+	let inOverview = true;
 
 	for (let i = startIndex; i < lines.length; i++) {
 		const line = lines[i];
 
-		// Section heading: "## Heading"
 		if (line.startsWith('## ')) {
-			// Close previous section
 			if (currentSection) {
 				sections.push(currentSection);
 			}
@@ -184,12 +81,10 @@ export function structureAnswer(raw: string): StructuredView | null {
 			continue;
 		}
 
-		// Bullet line: "- something" or "* something" or "• something"
 		if (/^[-*•]\s+/.test(line)) {
 			const bulletText = line.replace(/^[-*•]\s+/, '').trim();
 			bullets.push(bulletText);
 
-			// Also attach bullet text to current section body for readability
 			if (currentSection) {
 				currentSection.body = currentSection.body
 					? `${currentSection.body}\n- ${bulletText}`
@@ -198,22 +93,17 @@ export function structureAnswer(raw: string): StructuredView | null {
 			continue;
 		}
 
-		// Paragraph / normal text
 		if (inOverview) {
 			overviewLines.push(line);
+		} else if (!currentSection) {
+			currentSection = { heading: 'Details', body: line };
 		} else {
-			if (!currentSection) {
-				// If no section yet but we're past overview, create a default one
-				currentSection = { heading: 'Details', body: line };
-			} else {
-				currentSection.body = currentSection.body
-					? `${currentSection.body}\n${line}`
-					: line;
-			}
+			currentSection.body = currentSection.body
+				? `${currentSection.body}\n${line}`
+				: line;
 		}
 	}
 
-	// Push last open section
 	if (currentSection) {
 		sections.push(currentSection);
 	}

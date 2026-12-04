@@ -45,21 +45,21 @@ export default function EmptyState({
 			{/* Logo + wordmark */}
 			<div className="flex flex-col items-center gap-4">
 				<div className="relative">
-					<div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 border border-primary/20 shadow-glow">
-						<Logo className="w-9 h-9 text-primary" />
+					<div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-subtle border border-primary-border shadow-xs">
+						<Logo className="w-7 h-7 text-primary" />
 					</div>
-					<span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-glow-sm">
-						<Sparkles className="h-2.5 w-2.5 text-white" />
+					<span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-primary shadow-xs">
+						<Sparkles className="h-2.5 w-2.5 text-primary-foreground" />
 					</span>
 				</div>
 
 				<div className="text-center space-y-1.5">
 					<h2 className="font-heading text-2xl font-normal text-foreground tracking-tight">
-						How can I help you today?
+						What are we analyzing today?
 					</h2>
 					<p className="text-sm text-muted-foreground max-w-sm">
-						Ask anything, analyze documents, or explore ideas — I'm here to
-						help.
+						Query across frontier models or attach PDFs up to 25 MB for
+						organization-scoped retrieval.
 					</p>
 				</div>
 			</div>
