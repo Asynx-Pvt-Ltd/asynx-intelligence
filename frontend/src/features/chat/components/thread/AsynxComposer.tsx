@@ -2,22 +2,24 @@
 
 import { ComposerPrimitive } from '@assistant-ui/react';
 import { ArrowUp, Square } from 'lucide-react';
-import { Dispatch, SetStateAction } from 'react';
+import { type Dispatch, type SetStateAction, useMemo } from 'react';
 import { cn } from '@/src/lib/utils';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
-import {
-	DocumentUploader,
-	type UploadingFile,
-} from '@/src/features/documents/components/documentUploader';
+import { DocumentUploader } from '@/src/features/documents/components/documentUploader';
 import UploadFileList from '@/src/features/documents/components/uploadFileList';
-import { deleteRagDocuments } from '@/src/features/documents/lib/ragClient';
-import { uploadRagDocumentWithProgress } from '@/src/features/documents/lib/ragClient';
-import type { ChatModel } from '../../types/chatModels';
+import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
+import {
+	MAX_PDF_LABEL,
+	selectScopedFiles,
+} from '@/src/features/documents/lib/documentUtils';
+import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import ModelSelector from '@/src/components/chat/ModelSelector';
 
 interface AsynxComposerProps {
 	selectedModel: ChatModel;
 	onModelChange: Dispatch<SetStateAction<ChatModel>> | ((m: ChatModel) => void);
+	onStopStreaming?: () => void;
 	conversationId: string;
 	disabled?: boolean;
 	isLoading?: boolean;
@@ -27,105 +29,67 @@ interface AsynxComposerProps {
 export default function AsynxComposer({
 	selectedModel,
 	onModelChange,
+	onStopStreaming,
 	conversationId,
 	disabled = false,
 	isLoading = false,
-	placeholder = 'Ask a follow-up…',
+	placeholder = `Ask a follow-up or attach a PDF (up to ${MAX_PDF_LABEL})…`,
 }: AsynxComposerProps) {
-	const { files, addFile, updateFile, removeFile } = useUploadStore();
+	const allFiles = useUploadStore((s) => s.files);
+	const { uploadFiles, removeUploadedFile } = useDocumentUpload();
 
-	const handleFilesSelected = async (selectedFiles: File[]) => {
-		if (!selectedFiles.length) return;
+	const files = useMemo(
+		() => selectScopedFiles(allFiles, conversationId),
+		[allFiles, conversationId],
+	);
 
-		await Promise.all(
-			selectedFiles.map(async (file) => {
-				const tempId = crypto.randomUUID();
+	const hasUploadingFile = useMemo(
+		() => files.some((f) => f.status === 'uploading'),
+		[files],
+	);
 
-				addFile({
-					id: tempId,
-					file,
-					progress: 0,
-					status: 'uploading',
-					fileId: '',
-					fileName: '',
-				});
-
-				try {
-					const response = await uploadRagDocumentWithProgress({
-						file,
-						conversation_id: conversationId,
-						chunk_size: 1000,
-						chunk_overlap: 200,
-						parser_strategy: 'speed',
-						onProgress: (progress) =>
-							updateFile(tempId, { progress, status: 'uploading' }),
-					});
-
-					updateFile(tempId, {
-						progress: 100,
-						status: 'uploaded',
-						error: undefined,
-						vectorIndex: response.vector_index,
-						documentIds: response.document_ids,
-						conversationId: response.conversation_id,
-						fileId: response.file_id,
-						fileName: response.file_name,
-					});
-				} catch (error) {
-					updateFile(tempId, {
-						progress: 0,
-						status: 'error',
-						error: error instanceof Error ? error.message : 'Upload failed',
-					});
-				}
-			}),
-		);
+	const handleFilesSelected = (selectedFiles: File[]) => {
+		void uploadFiles({
+			files: selectedFiles,
+			scopeKey: conversationId,
+			conversationId,
+			parserStrategy: 'speed',
+		});
 	};
 
-	const handleRemoveFile = async (file: UploadingFile) => {
-		removeFile(file.id);
-		if (!file.documentIds || !file.vectorIndex) return;
-		try {
-			await deleteRagDocuments({
-				vector_index: file.vectorIndex,
-				document_ids: file.documentIds,
-			});
-		} catch {
-			/* ignore cleanup failure */
-		}
+	const handleRemoveFile = (file: UploadingFile) => {
+		void removeUploadedFile(file);
 	};
 
 	return (
 		<ComposerPrimitive.Root className="w-full">
 			<div
 				className={cn(
-					'relative w-full rounded-xl',
+					'relative w-full rounded-2xl',
 					'bg-chat-input border border-chat-input-border',
 					'shadow-float',
-					'transition-[border-color] duration-150',
-					'focus-within:border-primary/40',
+					'transition-[border-color,box-shadow] duration-150',
+					'focus-within:border-primary/45 focus-within:shadow-md',
 				)}
 			>
 				{files.length > 0 && (
-					<div className="px-2 pt-3">
-						<UploadFileList
-							files={files}
-							onRemoveFile={handleRemoveFile}
-							disabled={disabled}
-						/>
-					</div>
+					<UploadFileList
+						files={files}
+						onRemoveFile={handleRemoveFile}
+						disabled={disabled}
+					/>
 				)}
 
-				<div className="flex items-end gap-2 px-4 pt-3 pb-2">
+				<div className="flex items-end gap-2 px-4 pt-3 pb-1.5">
 					<ComposerPrimitive.Input
 						placeholder={placeholder}
 						disabled={disabled || isLoading}
 						rows={1}
 						className={cn(
-							'flex-1 resize-none bg-transparent text-sm leading-6',
-							'text-foreground placeholder:text-muted-foreground/50',
+							'flex-1 resize-none bg-transparent text-[14.5px] leading-6',
+							'text-foreground placeholder:text-muted-foreground/60',
 							'border-0 outline-none focus:ring-0 focus:outline-none',
-							'max-h-[120px] overflow-y-auto scrollbar-thin',
+							'max-h-[140px] overflow-y-auto scrollbar-thin',
 							'disabled:cursor-not-allowed disabled:opacity-50',
 							'[field-sizing:content]',
 						)}
@@ -135,9 +99,7 @@ export default function AsynxComposer({
 				<div className="flex items-center justify-between px-3 pb-2.5">
 					<div className="flex items-center gap-1">
 						<DocumentUploader
-							files={files}
 							onFilesSelected={handleFilesSelected}
-							onRemoveFile={handleRemoveFile}
 							disabled={disabled || isLoading}
 							multiple
 							className="contents"
@@ -151,7 +113,7 @@ export default function AsynxComposer({
 							disabled={disabled || isLoading}
 						/>
 
-						<span className="hidden select-none text-[11px] text-muted-foreground/35 sm:inline">
+						<span className="hidden select-none text-[11px] text-muted-foreground/50 sm:inline">
 							↵ send
 						</span>
 
@@ -159,11 +121,13 @@ export default function AsynxComposer({
 							<ComposerPrimitive.Cancel asChild>
 								<button
 									type="button"
+									onClick={onStopStreaming}
 									aria-label="Stop generating"
+									title="Stop generating"
 									className={cn(
-										'flex h-8 w-8 items-center justify-center rounded-lg',
-										'bg-primary text-primary-foreground',
-										'transition-opacity hover:opacity-90',
+										'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
+										'bg-foreground text-background',
+										'transition-opacity hover:opacity-85',
 									)}
 								>
 									<Square className="h-3.5 w-3.5 fill-current" />
@@ -174,12 +138,12 @@ export default function AsynxComposer({
 								<button
 									type="submit"
 									aria-label="Send message"
-									disabled={disabled}
+									disabled={disabled || hasUploadingFile}
 									className={cn(
-										'flex h-8 w-8 items-center justify-center rounded-lg',
-										'transition-all duration-150',
+										'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
+										'transition-colors duration-150',
 										'bg-primary text-primary-foreground',
-										'hover:opacity-90',
+										'hover:bg-primary/90',
 										'disabled:bg-muted disabled:text-muted-foreground/40 disabled:cursor-not-allowed',
 									)}
 								>

@@ -12,6 +12,11 @@ type VoiceInputButtonProps = {
 	showLabel?: boolean;
 };
 
+type WindowWithSpeechRecognition = Window & {
+	SpeechRecognition?: new () => SpeechRecognition;
+	webkitSpeechRecognition?: new () => SpeechRecognition;
+};
+
 export function VoiceInputButton({
 	onTranscript,
 	disabled = false,
@@ -21,13 +26,18 @@ export function VoiceInputButton({
 	const [isRecording, setIsRecording] = useState(false);
 	const [isSupported, setIsSupported] = useState(true);
 	const recognitionRef = useRef<SpeechRecognition | null>(null);
+	const onTranscriptRef = useRef(onTranscript);
+
+	useEffect(() => {
+		onTranscriptRef.current = onTranscript;
+	}, [onTranscript]);
 
 	useEffect(() => {
 		if (typeof window === 'undefined') return;
 
+		const speechWindow = window as WindowWithSpeechRecognition;
 		const SpeechRecognitionCtor =
-			(window as any).SpeechRecognition ||
-			(window as any).webkitSpeechRecognition;
+			speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
 
 		if (!SpeechRecognitionCtor) {
 			console.warn(
@@ -38,18 +48,12 @@ export function VoiceInputButton({
 			return;
 		}
 
-		const recognition = new SpeechRecognitionCtor() as SpeechRecognition;
+		const recognition = new SpeechRecognitionCtor();
 		recognition.lang = 'en-US';
 		recognition.continuous = false;
 		recognition.interimResults = true;
 
-		recognition.onstart = () => {
-			console.log('Speech recognition started');
-		};
-
 		recognition.onresult = (event: SpeechRecognitionEvent) => {
-			console.log('onresult fired', event);
-
 			let finalTranscript = '';
 			let interimTranscript = '';
 
@@ -64,18 +68,16 @@ export function VoiceInputButton({
 
 			const text = finalTranscript || interimTranscript;
 			if (text) {
-				console.log('Transcript:', text);
-				onTranscript(text);
+				onTranscriptRef.current(text);
 			}
 		};
 
-		recognition.onerror = (e: any) => {
+		recognition.onerror = (e) => {
 			console.error('Speech recognition error', e);
 			setIsRecording(false);
 		};
 
 		recognition.onend = () => {
-			console.log('Speech recognition ended');
 			setIsRecording(false);
 		};
 
@@ -85,7 +87,7 @@ export function VoiceInputButton({
 			recognition.stop();
 			recognitionRef.current = null;
 		};
-	}, [onTranscript]);
+	}, []);
 
 	const toggleRecording = () => {
 		const recognition = recognitionRef.current;
@@ -96,20 +98,18 @@ export function VoiceInputButton({
 
 		if (!isRecording) {
 			try {
-				console.log('Calling recognition.start()');
 				recognition.start();
 				setIsRecording(true);
 			} catch (err) {
 				console.error('Error starting recognition', err);
 			}
 		} else {
-			console.log('Calling recognition.stop()');
 			recognition.stop();
 			setIsRecording(false);
 		}
 	};
 
-	const effectiveDisabled = disabled || !isSupported || !recognitionRef.current;
+	const effectiveDisabled = disabled || !isSupported;
 
 	return (
 		<div className="flex items-center gap-1">
@@ -120,7 +120,7 @@ export function VoiceInputButton({
 				disabled={effectiveDisabled}
 				className={cn(
 					'h-10 w-10 rounded-full',
-					isRecording ? 'bg-red-500 text-white hover:bg-red-500/90' : '',
+					isRecording ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : '',
 					className,
 				)}
 			>

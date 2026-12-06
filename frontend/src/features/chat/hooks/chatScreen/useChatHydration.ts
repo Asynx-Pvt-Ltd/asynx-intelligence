@@ -7,6 +7,9 @@ interface UseChatHydrationProps {
 	setMessages: (messages: Message[]) => void;
 }
 
+/**
+ * Hydrates persisted messages and vector index metadata whenever `chatId` changes.
+ */
 export const useChatHydration = ({
 	chatId,
 	setMessages,
@@ -16,6 +19,7 @@ export const useChatHydration = ({
 
 	useEffect(() => {
 		let cancelled = false;
+		setIsHydrating(true);
 
 		const hydrate = async () => {
 			try {

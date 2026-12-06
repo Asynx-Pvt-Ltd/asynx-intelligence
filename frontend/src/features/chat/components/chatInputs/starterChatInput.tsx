@@ -5,103 +5,92 @@ import {
 	createConversation,
 	updateConversation,
 } from '@/src/features/chat/lib/chatHistory';
+import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
+import { MAX_PDF_LABEL } from '@/src/features/documents/lib/documentUtils';
+import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
-import { BarChart2, FileText, MessageSquare } from 'lucide-react';
+import {
+	Briefcase,
+	FileCheck2,
+	FileSpreadsheet,
+	Layers,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { uploadRagDocumentWithProgress } from '../../../documents/lib/ragClient';
-import { ChatSubmitPayload } from '../../types/chatTypes';
-import ChatInput from './chatInput';
-import { ChatModel } from '../../types/chatModels';
+import type { ChatSubmitPayload } from '@/src/features/chat/types/chatTypes';
+import ChatInput, { type ChatInputPromptSeed } from './chatInput';
+
+const STARTER_SCOPE = 'starter';
 
 const SUGGESTED_PROMPTS = [
 	{
-		icon: FileText,
-		label: 'Summarize a document',
-		description: 'Extract key points from any file',
-		prompt: 'Summarize the key points from the document I uploaded',
+		icon: FileCheck2,
+		label: 'Contract & Policy Risk Review',
+		description:
+			'Extract obligations, SLA gaps, and liability clauses from an attached PDF.',
+		prompt:
+			'Review the attached document and extract key obligations, termination or liability risks, missing SLA definitions, and items requiring legal or executive sign-off.',
 	},
 	{
-		icon: BarChart2,
-		label: 'Analyze data',
-		description: 'Spot trends and patterns instantly',
-		prompt: 'Analyze the trends and patterns in this dataset',
+		icon: Briefcase,
+		label: 'Executive Brief Synthesis',
+		description:
+			'Distill dense reports into board-ready takeaways and action items.',
+		prompt:
+			'Synthesize the attached report into an executive brief: 1) Core thesis, 2) Key quantitative findings, 3) Strategic risks, and 4) Recommended next steps by owner.',
 	},
 	{
-		icon: MessageSquare,
-		label: 'Draft a response',
-		description: 'Write professional communications',
-		prompt: 'Help me draft a professional response to this email',
+		icon: Layers,
+		label: 'Technical Architecture Review',
+		description:
+			'Evaluate system trade-offs, failure modes, and tenant boundaries.',
+		prompt:
+			'Analyze the proposed architecture below or in the attached specification. Identify single points of failure, latency bottlenecks, tenant-isolation risks, and concrete mitigation steps.',
+	},
+	{
+		icon: FileSpreadsheet,
+		label: 'RFP & Proposal Structuring',
+		description:
+			'Draft structured enterprise responses grounded in technical requirements.',
+		prompt:
+			'Using the attached requirements document, draft a structured technical proposal outline covering scope, integration architecture, delivery phases, and key assumptions.',
 	},
 ];
 
 const StarterChatInput = () => {
 	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [defaultPrompt, setDefaultPrompt] = useState('');
-	const [selectedModel, setSelectedModel] = useState<ChatModel>('gpt-5-mini');
-	const addFile = useUploadStore((s) => s.addFile);
-	const updateFile = useUploadStore((s) => s.updateFile);
+	const [promptSeed, setPromptSeed] = useState<ChatInputPromptSeed>({
+		text: '',
+		version: 0,
+	});
+	const {
+		defaultModel: selectedModel,
+		setDefaultModel: setSelectedModel,
+	} = useDefaultModelPreference();
+	const { uploadFiles } = useDocumentUpload();
+
+	const reconcileScope = useUploadStore((s) => s.reconcileScope);
 	const setPendingPrompt = useChatStore((state) => state.setPendingPrompt);
 	const bumpConversationsDirty = useChatStore(
 		(state) => state.bumpConversationsDirty,
 	);
 
-	const handleFilesSelected = async (selectedFiles: File[]) => {
-		if (!selectedFiles.length) return;
-		let conversationId: string | null = null;
-		try {
-			const conversation = await createConversation({
-				title: 'Draft conversation',
-				is_draft: true,
-			});
-			conversationId = conversation.id;
-		} catch {
-			return;
-		}
-
-		await Promise.all(
-			selectedFiles.map(async (file) => {
-				const tempId = crypto.randomUUID();
-				addFile({
-					id: tempId,
-					file,
-					progress: 0,
-					status: 'uploading',
-					fileId: '',
-					fileName: '',
+	const handleFilesSelected = (selectedFiles: File[]) => {
+		void uploadFiles({
+			files: selectedFiles,
+			scopeKey: STARTER_SCOPE,
+			parserStrategy: 'speed',
+			ensureConversationId: async () => {
+				const conversation = await createConversation({
+					title: 'Draft conversation',
+					is_draft: true,
 				});
-				try {
-					const response = await uploadRagDocumentWithProgress({
-						file,
-						conversation_id: conversationId!,
-						chunk_size: 1000,
-						chunk_overlap: 200,
-						parser_strategy: 'speed',
-						onProgress: (progress) =>
-							updateFile(tempId, { progress, status: 'uploading' }),
-					});
-					updateFile(tempId, {
-						progress: 100,
-						status: 'uploaded',
-						error: undefined,
-						vectorIndex: response.vector_index,
-						documentIds: response.document_ids,
-						conversationId: response.conversation_id,
-						fileId: response.file_id,
-						fileName: response.file_name,
-					});
-				} catch (error) {
-					updateFile(tempId, {
-						progress: 0,
-						status: 'error',
-						error: error instanceof Error ? error.message : 'Upload failed',
-					});
-				}
-			}),
-		);
+				return conversation.id;
+			},
+		});
 	};
 
 	const handleCreateConversation = async ({
@@ -121,6 +110,7 @@ const StarterChatInput = () => {
 					title: prompt.slice(0, 60),
 					is_draft: false,
 				});
+				reconcileScope(STARTER_SCOPE, conversationId);
 			} else {
 				const conversation = await createConversation({
 					title: prompt.slice(0, 60),
@@ -140,39 +130,47 @@ const StarterChatInput = () => {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4">
+		<div className="mx-auto flex w-full max-w-[680px] flex-col gap-8 px-2 sm:px-4">
 			{/* Hero */}
-			<div className="flex flex-col items-center gap-5 text-center animate-fade-up pt-2">
-				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-sm text-primary">
-					<Logo className="w-6 h-6" />
+			<div className="flex flex-col items-center gap-4 text-center animate-fade-up">
+				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-xs text-primary">
+					<Logo className="w-5 h-5" />
 				</div>
 
 				<div className="space-y-2">
-					<h1 className="text-2xl font-semibold tracking-tight text-foreground">
-						How can I help you today?
+					<h1 className="font-heading text-3xl sm:text-[34px] font-normal tracking-tight text-foreground leading-tight">
+						What are we analyzing today?
 					</h1>
-					<p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
-						Ask anything, analyze documents, or get instant answers from your knowledge base.
+					<p className="text-[14px] text-muted-foreground max-w-md mx-auto leading-relaxed">
+						Synthesize dense PDFs, inspect step-by-step reasoning, or compare
+						frontier models across your organization&apos;s workspace.
 					</p>
 				</div>
 			</div>
 
-			{/* Input */}
-			<div className="w-full animate-fade-up" style={{ animationDelay: '50ms' }}>
+			{/* Composer + capability caption */}
+			<div
+				className="w-full space-y-2.5 animate-fade-up"
+				style={{ animationDelay: '50ms' }}
+			>
 				<ChatInput
 					onSubmit={handleCreateConversation}
 					onFilesSelected={handleFilesSelected}
 					selectedModel={selectedModel}
 					onModelChange={setSelectedModel}
+					scopeKey={STARTER_SCOPE}
 					isSubmitting={isSubmitting}
-					placeholder="Ask anything…"
-					defaultValue={defaultPrompt}
+					placeholder={`Ask a question, paste context, or attach a PDF (up to ${MAX_PDF_LABEL})…`}
+					promptSeed={promptSeed}
 				/>
+				<p className="text-center text-[11.5px] text-muted-foreground/80">
+					PDFs up to {MAX_PDF_LABEL} · Organization-scoped RAG · Multi-model streaming
+				</p>
 			</div>
 
-			{/* Suggestion cards */}
+			{/* 2x2 B2B Starter Cards */}
 			<div
-				className="grid grid-cols-1 gap-2 sm:grid-cols-3 animate-fade-up"
+				className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 animate-fade-up"
 				style={{ animationDelay: '100ms' }}
 			>
 				{SUGGESTED_PROMPTS.map((item) => {
@@ -180,24 +178,30 @@ const StarterChatInput = () => {
 					return (
 						<button
 							key={item.label}
-							onClick={() => setDefaultPrompt(item.prompt)}
+							type="button"
+							onClick={() =>
+								setPromptSeed((prev) => ({
+									text: item.prompt,
+									version: prev.version + 1,
+								}))
+							}
 							disabled={isSubmitting}
 							className={cn(
-								'flex flex-col items-start gap-2 rounded-lg p-4 cursor-pointer text-left',
+								'group flex items-start gap-3.5 rounded-xl p-4 cursor-pointer text-left',
 								'border border-border bg-card',
-								'hover:border-primary/25 hover:bg-sidebar-accent',
+								'hover:border-primary-border hover:bg-card hover:shadow-sm',
 								'transition-all duration-150',
 								'disabled:pointer-events-none disabled:opacity-40',
 							)}
 						>
-							<div className="flex h-7 w-7 items-center justify-center rounded-md border border-border bg-background">
-								<Icon className="h-3.5 w-3.5 text-muted-foreground" />
+							<div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground group-hover:text-primary group-hover:border-primary-border transition-colors">
+								<Icon className="h-4 w-4" />
 							</div>
-							<div>
-								<p className="text-[13px] font-medium text-foreground">
+							<div className="min-w-0">
+								<p className="text-[13px] font-semibold text-foreground leading-snug">
 									{item.label}
 								</p>
-								<p className="mt-0.5 text-[12px] text-muted-foreground leading-relaxed">
+								<p className="mt-1 text-[12px] text-muted-foreground leading-relaxed">
 									{item.description}
 								</p>
 							</div>

@@ -1,5 +1,7 @@
+import { DEFAULT_CHAT_MODEL } from '@/src/constants/chat/chatModels.constants';
 import { useParams } from '@/src/hooks/useParams';
-import { ReadonlyURLSearchParams } from 'next/navigation';
+import { isValidChatModelId } from '@/src/lib/modelPreferences';
+import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import type { ChatModel } from '../../types/chatModels';
 
@@ -9,14 +11,20 @@ const getModelFromParams = (
 	params: ReadonlyURLSearchParams,
 	fallback: ChatModel,
 ): ChatModel => {
-	const value = params.get(MODEL_QUERY_KEY) as ChatModel;
-	return value ? value : fallback;
+	const value = params.get(MODEL_QUERY_KEY);
+	if (isValidChatModelId(value)) {
+		return value;
+	}
+	return isValidChatModelId(fallback) ? fallback : DEFAULT_CHAT_MODEL;
 };
 
 interface UseChatModelSyncProps {
 	model: ChatModel;
 }
 
+/**
+ * Synchronizes the active chat model state with the `?model=` URL search parameter.
+ */
 export const useChatModelSync = ({ model }: UseChatModelSyncProps) => {
 	const { params, pathname, router } = useParams();
 

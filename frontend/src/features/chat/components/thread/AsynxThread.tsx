@@ -4,8 +4,8 @@ import { ArrowDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/src/lib/utils';
 import type { Dispatch, SetStateAction } from 'react';
-import type { ChatModel } from '../../types/chatModels';
-import type { Message } from '../../types/chatTypes';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
+import type { Message } from '@/src/features/chat/types/chatTypes';
 import UserMessage from './UserMessage';
 import AssistantMessage from './AssistantMessage';
 import AsynxComposer from './AsynxComposer';
@@ -16,6 +16,7 @@ interface AsynxThreadProps {
 	streamingIndex: number | null;
 	selectedModel: ChatModel;
 	onModelChange: Dispatch<SetStateAction<ChatModel>> | ((m: ChatModel) => void);
+	onStopStreaming?: () => void;
 	conversationId: string;
 	disabled?: boolean;
 }
@@ -26,6 +27,7 @@ export default function AsynxThread({
 	streamingIndex,
 	selectedModel,
 	onModelChange,
+	onStopStreaming,
 	conversationId,
 	disabled = false,
 }: AsynxThreadProps) {
@@ -34,12 +36,19 @@ export default function AsynxThread({
 	const isNearBottomRef = useRef(true);
 	const [showScrollBtn, setShowScrollBtn] = useState(false);
 
-	// Auto-scroll when content arrives, if user is near bottom
+	const lastMessage = messages[messages.length - 1];
+	const streamTick = `${messages.length}-${lastMessage?.content?.length ?? 0}-${lastMessage?.reasoning_content?.length ?? 0}`;
+
+	useEffect(() => {
+		isNearBottomRef.current = true;
+		setShowScrollBtn(false);
+	}, [conversationId]);
+
 	useEffect(() => {
 		if (isNearBottomRef.current) {
-			bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+			bottomRef.current?.scrollIntoView({ behavior: 'auto', block: 'end' });
 		}
-	}, [messages.length, isLoading]);
+	}, [streamTick, isLoading]);
 
 	const handleScroll = () => {
 		const el = viewportRef.current;
@@ -51,6 +60,7 @@ export default function AsynxThread({
 	};
 
 	const scrollToBottom = () => {
+		isNearBottomRef.current = true;
 		bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
 		setShowScrollBtn(false);
 	};
@@ -63,7 +73,7 @@ export default function AsynxThread({
 				onScroll={handleScroll}
 				className="flex-1 overflow-y-auto scrollbar-thin"
 			>
-				<div className="mx-auto w-full max-w-3xl px-4 py-6 pb-4">
+				<div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-8">
 					{messages.map((msg, idx) => {
 						if (msg.role === 'system') return null;
 
@@ -72,6 +82,7 @@ export default function AsynxThread({
 								<UserMessage
 									key={msg.id || `user-${idx}`}
 									content={msg.content ?? ''}
+									attachedFiles={msg.attached_files}
 								/>
 							);
 						}
@@ -86,25 +97,29 @@ export default function AsynxThread({
 							<AssistantMessage
 								key={msg.id || `assistant-${idx}`}
 								content={msg.content ?? ''}
+								reasoningContent={msg.reasoning_content}
+								reasoningDurationMs={msg.reasoning_duration_ms}
+								modelName={msg.model_name}
+								usage={msg.usage}
 								isStreaming={isStreaming}
 							/>
 						);
 					})}
-					<div ref={bottomRef} className="h-1" />
+					<div ref={bottomRef} className="h-2" />
 				</div>
 			</div>
 
 			{/* Scroll to bottom */}
 			{showScrollBtn && (
-				<div className="absolute bottom-24 right-6 z-20 animate-fade-up">
+				<div className="absolute bottom-28 right-5 sm:right-8 z-20 animate-fade-up">
 					<button
 						type="button"
 						onClick={scrollToBottom}
 						aria-label="Scroll to bottom"
 						className={cn(
-							'flex h-8 w-8 items-center justify-center rounded-full',
-							'bg-background border border-border shadow-md',
-							'text-muted-foreground hover:text-foreground hover:border-foreground/20',
+							'flex h-8 w-8 items-center justify-center rounded-full cursor-pointer',
+							'bg-card border border-border shadow-md',
+							'text-muted-foreground hover:text-foreground hover:border-primary-border',
 							'transition-colors duration-150',
 						)}
 					>
@@ -117,14 +132,15 @@ export default function AsynxThread({
 			<div
 				className={cn(
 					'sticky bottom-0 z-10',
-					'bg-gradient-to-t from-chat-screen via-chat-screen/90 to-transparent',
-					'px-4 pb-4 pt-2',
+					'bg-gradient-to-t from-chat-screen via-chat-screen/95 to-transparent',
+					'px-4 sm:px-6 pb-4 pt-3',
 				)}
 			>
 				<div className="mx-auto max-w-3xl">
 					<AsynxComposer
 						selectedModel={selectedModel}
 						onModelChange={onModelChange}
+						onStopStreaming={onStopStreaming}
 						conversationId={conversationId}
 						disabled={disabled}
 						isLoading={isLoading}

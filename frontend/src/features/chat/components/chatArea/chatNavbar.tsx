@@ -3,16 +3,14 @@
 import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
+import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
 import { motion } from 'framer-motion';
-import { Check, Loader2, PanelLeft, Pencil, Share2, X } from 'lucide-react';
-import { useRouter } from 'next/navigation';
+import { Check, Loader2, PanelLeft, Pencil, X } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { getConversation, updateConversation } from '../../lib/chatHistory';
-import type { Conversation } from '../../types/chatHistory';
-import ConversationActionsMenu from '../../../../components/chat/conversationActionsMenu';
-import ModelSelector from '@/src/components/chat/ModelSelector';
-import { Button } from '@/src/components/ui/button';
-import Logo from '@/src/components/ui/logo';
+import { getConversation, updateConversation } from '@/src/features/chat/lib/chatHistory';
+import type { Conversation } from '@/src/features/chat/types/chatHistory';
+import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
 
 interface ChatNavbarProps {
 	chatId: string;
@@ -27,15 +25,28 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 	const [isSavingTitle, setIsSavingTitle] = useState(false);
 
 	const titleInputRef = useRef<HTMLInputElement>(null);
-	const router = useRouter();
+	const savingRef = useRef(false);
+	const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const searchParams = useSearchParams();
 	const bumpConversationsDirty = useChatStore((s) => s.bumpConversationsDirty);
 	const conversationsDirty = useChatStore((s) => s.conversationsDirty);
-	const { isOpen, toggle } = useChatSidebarStore();
+	const openMobile = useChatSidebarStore((s) => s.openMobile);
+
+	const activeModelId = searchParams.get('model') ?? conversation?.model_name;
+	const activeModelMeta = getChatModelMeta(activeModelId);
+
+	useEffect(() => {
+		return () => {
+			if (focusTimerRef.current !== null) {
+				clearTimeout(focusTimerRef.current);
+			}
+		};
+	}, []);
 
 	useEffect(() => {
 		let mounted = true;
 
-		const fetch = async () => {
+		const fetchConversation = async () => {
 			if (!chatId) return;
 			setIsLoading(true);
 			try {
@@ -48,7 +59,7 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 			}
 		};
 
-		void fetch();
+		void fetchConversation();
 		return () => {
 			mounted = false;
 		};
@@ -57,7 +68,11 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 	const startEditingTitle = () => {
 		setEditedTitle(conversation?.title ?? '');
 		setIsEditingTitle(true);
-		setTimeout(() => {
+		if (focusTimerRef.current !== null) {
+			clearTimeout(focusTimerRef.current);
+		}
+		focusTimerRef.current = setTimeout(() => {
+			focusTimerRef.current = null;
 			titleInputRef.current?.select();
 		}, 0);
 	};
@@ -68,11 +83,13 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 	};
 
 	const saveTitle = async () => {
+		if (savingRef.current) return;
 		const trimmed = editedTitle.trim();
 		if (!trimmed || trimmed === conversation?.title) {
 			cancelEditingTitle();
 			return;
 		}
+		savingRef.current = true;
 		setIsSavingTitle(true);
 		try {
 			await updateConversation(chatId, { title: trimmed });
@@ -81,6 +98,7 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 		} catch {
 			/* revert silently */
 		} finally {
+			savingRef.current = false;
 			setIsSavingTitle(false);
 			setIsEditingTitle(false);
 		}
@@ -98,18 +116,27 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 		<motion.header
 			initial={{ opacity: 0, y: -4 }}
 			animate={{ opacity: 1, y: 0 }}
-			transition={{ duration: 0.18, ease: [0.25, 0.46, 0.45, 0.94] }}
+			transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
 			className={cn(
-				'flex h-12 items-center justify-between gap-4 px-5',
-				'bg-background border-b border-border',
+				'flex h-12 shrink-0 items-center justify-between gap-3 px-4 md:px-5',
+				'bg-background/85 backdrop-blur-md border-b border-border',
 				className,
 			)}
 		>
-			{/* Left: toggle + logo dot + title */}
+			{/* Left: mobile drawer trigger + inline editable title */}
 			<div className="flex items-center gap-2 min-w-0 flex-1">
+				<button
+					type="button"
+					onClick={openMobile}
+					aria-label="Open navigation"
+					className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors md:hidden"
+				>
+					<PanelLeft className="h-4 w-4" />
+				</button>
+
 				<div className="min-w-0 flex-1">
 					{isLoading ? (
-						<div className="h-4 w-32 rounded shimmer" />
+						<div className="h-4 w-36 rounded shimmer" />
 					) : isEditingTitle ? (
 						<div className="flex items-center gap-1.5">
 							<input
@@ -119,7 +146,7 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 								onKeyDown={handleTitleKeyDown}
 								onBlur={() => void saveTitle()}
 								className={cn(
-									'h-7 min-w-0 flex-1 max-w-xs rounded-md px-2 text-sm font-medium',
+									'h-7 min-w-0 flex-1 max-w-xs rounded-lg px-2.5 text-[13px] font-medium',
 									'bg-muted border border-border text-foreground',
 									'outline-none focus:ring-1 focus:ring-ring',
 								)}
@@ -127,13 +154,14 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 								aria-label="Edit conversation title"
 							/>
 							<button
+								type="button"
 								onMouseDown={(e) => {
 									e.preventDefault();
 									void saveTitle();
 								}}
 								disabled={isSavingTitle}
 								aria-label="Save title"
-								className="flex h-6 w-6 items-center justify-center rounded-md text-primary hover:bg-primary/10 transition-colors"
+								className="flex h-7 w-7 items-center justify-center rounded-lg text-primary hover:bg-primary-subtle transition-colors"
 							>
 								{isSavingTitle ? (
 									<Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -142,30 +170,32 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 								)}
 							</button>
 							<button
+								type="button"
 								onMouseDown={(e) => {
 									e.preventDefault();
 									cancelEditingTitle();
 								}}
 								aria-label="Cancel editing"
-								className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-muted transition-colors"
+								className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted transition-colors"
 							>
 								<X className="h-3.5 w-3.5" />
 							</button>
 						</div>
 					) : (
 						<button
+							type="button"
 							onClick={startEditingTitle}
 							className={cn(
-								'group flex items-center gap-1.5 rounded-md px-1 -ml-1',
-								'text-sm font-medium text-foreground truncate max-w-xs',
+								'group flex items-center gap-1.5 rounded-lg px-1.5 py-1 -ml-1.5 cursor-pointer',
+								'text-[13.5px] font-medium text-foreground truncate max-w-xs sm:max-w-md',
 								'hover:bg-muted/60 transition-colors duration-150',
 								'outline-none focus-visible:ring-1 focus-visible:ring-ring',
 							)}
-							title="Click to rename"
+							title="Click to rename thread"
 							aria-label="Edit conversation title"
 						>
 							<span className="truncate">
-								{conversation?.title || 'New conversation'}
+								{conversation?.title || 'New thread'}
 							</span>
 							<Pencil className="h-3 w-3 text-muted-foreground shrink-0 opacity-0 group-hover:opacity-100 transition-opacity" />
 						</button>
@@ -173,21 +203,11 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 				</div>
 			</div>
 
-			{/* Right: model selector + divider + share + actions */}
-			<div className="flex items-center gap-1 shrink-0">
-				{/* <ModelSelector /> */}
-
-				{/* <div className="h-4 w-px bg-border mx-1" aria-hidden /> */}
-
-				{/* <Button
-					variant="ghost"
-					size="sm"
-					className="h-7 gap-1.5 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-					aria-label="Share conversation"
-				>
-					<Share2 className="h-3.5 w-3.5" />
-					<span className="hidden sm:inline">Share</span>
-				</Button> */}
+			{/* Right: subtle model pill + actions menu */}
+			<div className="flex items-center gap-2 shrink-0">
+				<span className="hidden sm:inline-flex items-center rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+					{activeModelMeta.label}
+				</span>
 
 				<ConversationActionsMenu
 					conversationId={chatId}
@@ -195,9 +215,6 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 					onTitleUpdated={(t) =>
 						setConversation((prev) => (prev ? { ...prev, title: t } : null))
 					}
-					onDeleted={() => {
-						if (window.location.pathname.includes(chatId)) router.push('/');
-					}}
 					className="h-7 w-7"
 				/>
 			</div>

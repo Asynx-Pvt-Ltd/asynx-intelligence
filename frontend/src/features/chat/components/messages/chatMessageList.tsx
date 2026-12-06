@@ -37,7 +37,7 @@ const containerVariants = {
 
 export default function ChatMessageList({
 	messages,
-	isLoading,
+	isLoading: _isLoading,
 	streamingIndex,
 	setMessages,
 	vectorIndex,

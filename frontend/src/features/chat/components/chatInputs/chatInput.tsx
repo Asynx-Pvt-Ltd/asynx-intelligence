@@ -1,28 +1,35 @@
 'use client';
 
 import {
-	FormEvent,
-	KeyboardEvent,
+	type FormEvent,
+	type KeyboardEvent,
 	useMemo,
 	useRef,
 	useState,
 	useEffect,
-	Dispatch,
-	SetStateAction,
+	type Dispatch,
+	type SetStateAction,
 } from 'react';
 import { ArrowUp, Loader2, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/src/lib/utils';
+import { cn, isMacPlatform } from '@/src/lib/utils';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
+import { DocumentUploader } from '@/src/features/documents/components/documentUploader';
+import UploadFileList from '@/src/features/documents/components/uploadFileList';
+import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
 import {
-	DocumentUploader,
-	type UploadingFile,
-} from '../../../documents/components/documentUploader';
-import UploadFileList from '../../../documents/components/uploadFileList';
-import { deleteRagDocuments } from '../../../documents/lib/ragClient';
+	MAX_PDF_LABEL,
+	selectScopedFiles,
+} from '@/src/features/documents/lib/documentUtils';
+import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
 import { Textarea } from '@/src/components/ui/textarea';
-import type { ChatModel } from '../../types/chatModels';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import ModelSelector from '@/src/components/chat/ModelSelector';
+
+export type ChatInputPromptSeed = {
+	text: string;
+	version: number;
+};
 
 type ChatSubmitPayload = {
 	prompt: string;
@@ -39,36 +46,46 @@ interface ChatInputProps {
 	onModelChange:
 		| Dispatch<SetStateAction<ChatModel>>
 		| ((nextModel: ChatModel) => void);
+	scopeKey?: string;
 	placeholder?: string;
 	disabled?: boolean;
 	isSubmitting?: boolean;
-	defaultValue?: string;
+	promptSeed?: ChatInputPromptSeed;
 	className?: string;
 }
 
-const MAX_LINES = 5;
+const MAX_LINES = 6;
 const LINE_HEIGHT = 24;
-const MIN_HEIGHT = 40;
+const MIN_HEIGHT = 44;
 
 export default function ChatInput({
 	onSubmit,
 	onFilesSelected,
 	selectedModel,
 	onModelChange,
-	placeholder = 'Ask anything…',
+	scopeKey = 'starter',
+	placeholder = `Ask a question, paste context, or attach a PDF (up to ${MAX_PDF_LABEL})…`,
 	disabled = false,
 	isSubmitting = false,
-	defaultValue = '',
+	promptSeed,
 	className,
 }: ChatInputProps) {
-	const [prompt, setPrompt] = useState(defaultValue);
+	const [prompt, setPrompt] = useState(promptSeed?.text ?? '');
 	const [sendState, setSendState] = useState<SendState>('idle');
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
-	const { files, removeFile } = useUploadStore((s) => s);
+	const doneTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const rafRef = useRef<number | null>(null);
+	const allFiles = useUploadStore((s) => s.files);
+	const { removeUploadedFile } = useDocumentUpload();
+
+	const files = useMemo(
+		() => selectScopedFiles(allFiles, scopeKey),
+		[allFiles, scopeKey],
+	);
 
 	const trimmed = prompt.trim();
 	const charCount = trimmed.length;
-	const showCount = charCount > 200;
+	const showCount = charCount > 240;
 
 	const hasUploadingFile = useMemo(
 		() => files.some((f) => f.status === 'uploading'),
@@ -99,24 +116,41 @@ export default function ChatInput({
 	}, [prompt]);
 
 	useEffect(() => {
-		if (defaultValue) {
-			setPrompt(defaultValue);
+		if (!promptSeed || promptSeed.version === 0) return;
+		setPrompt(promptSeed.text);
+		if (rafRef.current !== null) {
+			cancelAnimationFrame(rafRef.current);
 		}
-	}, [defaultValue]);
+		rafRef.current = requestAnimationFrame(() => {
+			rafRef.current = null;
+			const el = textareaRef.current;
+			if (!el) return;
+			el.focus();
+			const len = el.value.length;
+			el.setSelectionRange(len, len);
+		});
 
-	const removeFileContext = async (file: UploadingFile) => {
-		removeFile(file.id);
+		return () => {
+			if (rafRef.current !== null) {
+				cancelAnimationFrame(rafRef.current);
+				rafRef.current = null;
+			}
+		};
+	}, [promptSeed]);
 
-		if (!file.documentIds || !file.vectorIndex) return;
+	useEffect(() => {
+		return () => {
+			if (doneTimerRef.current !== null) {
+				clearTimeout(doneTimerRef.current);
+			}
+			if (rafRef.current !== null) {
+				cancelAnimationFrame(rafRef.current);
+			}
+		};
+	}, []);
 
-		try {
-			await deleteRagDocuments({
-				vector_index: file.vectorIndex,
-				document_ids: file.documentIds,
-			});
-		} catch {
-			// ignore cleanup failure
-		}
+	const removeFileContext = (file: UploadingFile) => {
+		void removeUploadedFile(file);
 	};
 
 	const handleSubmit = async (e?: FormEvent) => {
@@ -140,7 +174,13 @@ export default function ChatInput({
 			});
 
 			setSendState('done');
-			setTimeout(() => setSendState('idle'), 1200);
+			if (doneTimerRef.current !== null) {
+				clearTimeout(doneTimerRef.current);
+			}
+			doneTimerRef.current = setTimeout(() => {
+				doneTimerRef.current = null;
+				setSendState('idle');
+			}, 1200);
 		} catch {
 			setPrompt(value);
 			setSendState('idle');
@@ -148,8 +188,7 @@ export default function ChatInput({
 	};
 
 	const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-		const isMac = navigator.platform.includes('Mac');
-		const modKey = isMac ? e.metaKey : e.ctrlKey;
+		const modKey = isMacPlatform() ? e.metaKey : e.ctrlKey;
 
 		if (e.key === 'Enter' && !e.shiftKey && !modKey) {
 			e.preventDefault();
@@ -168,21 +207,19 @@ export default function ChatInput({
 		<form onSubmit={handleSubmit} className={cn('w-full', className)}>
 			<div
 				className={cn(
-					'relative w-full rounded-xl',
+					'relative w-full rounded-2xl',
 					'bg-chat-input border border-chat-input-border',
 					'shadow-float',
-					'transition-[border-color] duration-150',
-					'focus-within:border-primary/40',
+					'transition-[border-color,box-shadow] duration-150',
+					'focus-within:border-primary/45 focus-within:shadow-md',
 				)}
 			>
 				{files.length > 0 && (
-					<div className="px-1 pt-3 pb-0">
-						<UploadFileList
-							files={files}
-							onRemoveFile={removeFileContext}
-							disabled={disabled}
-						/>
-					</div>
+					<UploadFileList
+						files={files}
+						onRemoveFile={removeFileContext}
+						disabled={disabled}
+					/>
 				)}
 
 				<div className="flex items-end gap-3 px-4 pt-3 pb-1">
@@ -199,8 +236,8 @@ export default function ChatInput({
 						aria-multiline="true"
 						style={{ minHeight: `${MIN_HEIGHT}px` }}
 						className={cn(
-							'flex-1 resize-none bg-transparent text-sm leading-6',
-							'text-foreground placeholder:text-muted-foreground/50',
+							'flex-1 resize-none bg-transparent text-[14.5px] leading-6',
+							'text-foreground placeholder:text-muted-foreground/60',
 							'border-0 outline-none focus:ring-0 focus:outline-none',
 							'py-2 scrollbar-thin',
 							'disabled:cursor-not-allowed disabled:opacity-50',
@@ -212,9 +249,7 @@ export default function ChatInput({
 				<div className="flex items-center justify-between px-3 pb-2.5 pt-0">
 					<div className="flex items-center gap-1">
 						<DocumentUploader
-							files={files}
 							onFilesSelected={onFilesSelected}
-							onRemoveFile={removeFileContext}
 							disabled={disabled || isSending}
 							multiple
 							className="contents"
@@ -238,7 +273,7 @@ export default function ChatInput({
 										'text-[11px] tabular-nums',
 										charCount > 3000
 											? 'text-destructive'
-											: 'text-muted-foreground/50',
+											: 'text-muted-foreground/60',
 									)}
 								>
 									{charCount.toLocaleString()}
@@ -246,52 +281,52 @@ export default function ChatInput({
 							)}
 						</AnimatePresence>
 
-						<span className="hidden select-none text-[11px] text-muted-foreground/35 sm:inline">
-							↵ to send
+						<span className="hidden select-none text-[11px] text-muted-foreground/50 sm:inline">
+							↵ send
 						</span>
 
 						<motion.button
 							type="submit"
 							disabled={!canSubmit && sendState !== 'done'}
 							aria-label={isSending ? 'Sending…' : 'Send message'}
-							whileHover={canSubmit ? { scale: 1.06 } : undefined}
-							whileTap={canSubmit ? { scale: 0.94 } : undefined}
+							whileHover={canSubmit ? { scale: 1.04 } : undefined}
+							whileTap={canSubmit ? { scale: 0.95 } : undefined}
 							className={cn(
-								'relative flex h-8 w-8 items-center justify-center rounded-xl',
-								'transition-all duration-200',
+								'relative flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
+								'transition-colors duration-150',
 								canSubmit || sendState === 'done'
-									? ['bg-primary text-primary-foreground', 'hover:opacity-90']
-									: ['bg-muted text-muted-foreground/40', 'cursor-not-allowed'],
+									? 'bg-primary text-primary-foreground hover:bg-primary/90'
+									: 'bg-muted text-muted-foreground/40 cursor-not-allowed',
 							)}
 						>
 							<AnimatePresence mode="wait" initial={false}>
 								{sendState === 'done' ? (
 									<motion.div
 										key="check"
-										initial={{ opacity: 0, scale: 0.5 }}
+										initial={{ opacity: 0, scale: 0.6 }}
 										animate={{ opacity: 1, scale: 1 }}
-										exit={{ opacity: 0, scale: 0.5 }}
-										transition={{ duration: 0.15 }}
+										exit={{ opacity: 0, scale: 0.6 }}
+										transition={{ duration: 0.14 }}
 									>
 										<Check className="h-4 w-4" />
 									</motion.div>
 								) : isSending ? (
 									<motion.div
 										key="loading"
-										initial={{ opacity: 0, scale: 0.5 }}
+										initial={{ opacity: 0, scale: 0.6 }}
 										animate={{ opacity: 1, scale: 1 }}
-										exit={{ opacity: 0, scale: 0.5 }}
-										transition={{ duration: 0.15 }}
+										exit={{ opacity: 0, scale: 0.6 }}
+										transition={{ duration: 0.14 }}
 									>
 										<Loader2 className="h-4 w-4 animate-spin" />
 									</motion.div>
 								) : (
 									<motion.div
 										key="arrow"
-										initial={{ opacity: 0, scale: 0.5 }}
+										initial={{ opacity: 0, scale: 0.6 }}
 										animate={{ opacity: 1, scale: 1 }}
-										exit={{ opacity: 0, scale: 0.5 }}
-										transition={{ duration: 0.15 }}
+										exit={{ opacity: 0, scale: 0.6 }}
+										transition={{ duration: 0.14 }}
 									>
 										<ArrowUp className="h-4 w-4" />
 									</motion.div>

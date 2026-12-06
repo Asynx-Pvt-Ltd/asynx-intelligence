@@ -1,14 +1,15 @@
 'use client';
 
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { selectScopedFiles } from '@/src/features/documents/lib/documentUtils';
+import { useUploadStore } from '@/src/stores/document/uploadStore';
 import { useChatScreenRefs } from '../hooks/chatScreen/useChatScreenRefs';
 import { useChatMessages } from '../hooks/chatScreen/useChatMessages';
 import { useChatHydration } from '../hooks/chatScreen/useChatHydration';
 import { useChatModelSync } from '../hooks/chatScreen/useChatModelSync';
 import { usePendingPromptInit } from '../hooks/chatScreen/usePendingPromptInit';
 import { useAsynxRuntime } from '../hooks/chatScreen/useAsynxRuntime';
-import { useUploadStore } from '@/src/stores/document/uploadStore';
 import type { ChatModel } from '../types/chatModels';
 import { ChatSkeleton } from '../components/chatArea/ChatSkeleton';
 import AsynxThread from '../components/thread/AsynxThread';
@@ -20,44 +21,51 @@ export default function ChatScreen({
 	chatId: string;
 	model: ChatModel;
 }) {
-	const { streamRunIdRef, messagesRef, initializedRef } = useChatScreenRefs({
-		messages: [],
-		setShowScrollBtn: () => {},
-	});
+	const { streamRunIdRef, messagesRef, initializedRef } = useChatScreenRefs();
 
-	const { messages, setMessages, sendMessage, isLoading, streamingIndex } =
-		useChatMessages({ chatId, streamRunIdRef, messagesRef });
+	const {
+		messages,
+		setMessages,
+		sendMessage,
+		stopStreaming,
+		isLoading,
+		streamingIndex,
+	} = useChatMessages({ chatId, streamRunIdRef, messagesRef });
 
 	const { isHydrating } = useChatHydration({ chatId, setMessages });
 
 	const { selectedModel, handleModelChange } = useChatModelSync({ model });
 
-	const files = useUploadStore((s) => s.files);
+	const allFiles = useUploadStore((s) => s.files);
+	const scopedFiles = useMemo(
+		() => selectScopedFiles(allFiles, chatId),
+		[allFiles, chatId],
+	);
 
 	usePendingPromptInit({
+		chatId,
 		isHydrating,
 		selectedModel,
 		sendMessage,
 		initializedRef,
 	});
 
-	// The runtime is used exclusively by AsynxComposer (ComposerPrimitive)
-	// Message rendering is done directly from state in AsynxThread
 	const runtime = useAsynxRuntime({
 		messages,
 		setMessages,
 		isLoading,
-		streamingIndex,
 		sendMessage,
+		stopStreaming,
 		selectedModel,
-		files,
+		files: scopedFiles,
 	});
 
 	useEffect(() => {
 		initializedRef.current = false;
 		streamRunIdRef.current += 1;
+		stopStreaming();
 		setMessages([]);
-	}, [chatId, initializedRef, streamRunIdRef, setMessages]);
+	}, [chatId, initializedRef, streamRunIdRef, stopStreaming, setMessages]);
 
 	useEffect(() => {
 		messagesRef.current = messages;
@@ -75,6 +83,7 @@ export default function ChatScreen({
 				streamingIndex={streamingIndex}
 				selectedModel={selectedModel}
 				onModelChange={handleModelChange}
+				onStopStreaming={stopStreaming}
 				conversationId={chatId}
 				disabled={isHydrating}
 			/>

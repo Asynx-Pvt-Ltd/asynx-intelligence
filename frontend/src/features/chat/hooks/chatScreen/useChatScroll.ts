@@ -2,13 +2,10 @@ import { useCallback } from 'react';
 
 interface UseChatScrollProps {
 	bottomRef: React.RefObject<HTMLDivElement | null>;
-	scrollContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
-export const useChatScroll = ({
-	bottomRef,
-	scrollContainerRef,
-}: UseChatScrollProps) => {
+/** Provides a smooth scroll-to-bottom helper bound to the thread bottom sentinel ref. */
+export const useChatScroll = ({ bottomRef }: UseChatScrollProps) => {
 	const scrollToBottom = useCallback(
 		(behavior: ScrollBehavior = 'smooth') => {
 			bottomRef.current?.scrollIntoView({ behavior });
