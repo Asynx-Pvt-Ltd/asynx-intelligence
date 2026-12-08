@@ -9,6 +9,7 @@ import type {
 
 const NEXT_URL = API_ENDPOINTS.NEXT_URL;
 
+/** Uploads a PDF document to the RAG indexing endpoint using Fetch. */
 export async function uploadRagDocument({
 	file,
 	conversation_id,
@@ -40,6 +41,7 @@ export async function uploadRagDocument({
 	return data;
 }
 
+/** Uploads a PDF document to the RAG indexing endpoint with XHR upload progress callbacks. */
 export function uploadRagDocumentWithProgress({
 	file,
 	conversation_id,
@@ -99,6 +101,7 @@ export function uploadRagDocumentWithProgress({
 	});
 }
 
+/** Deletes indexed document chunks from the tenant's PGVector store. */
 export async function deleteRagDocuments(
 	payload: RagDeletePayload,
 ): Promise<RagDeleteResponse> {

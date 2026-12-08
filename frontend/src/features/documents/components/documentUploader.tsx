@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/src/components/ui/button';
+import { MAX_PDF_LABEL } from '@/src/features/documents/lib/documentUtils';
 import { cn } from '@/src/lib/utils';
 import { Paperclip } from 'lucide-react';
 import {
@@ -11,24 +12,8 @@ import {
 	type DragEvent,
 } from 'react';
 
-export type UploadingFile = {
-	id: string;
-	file: File;
-	progress: number;
-	status: 'uploading' | 'uploaded' | 'error';
-	fileId: string;
-	fileName: string;
-	error?: string;
-	vectorIndex?: string;
-	documentIds?: string[];
-	conversationId?: string;
-	fileUrl?: string;
-};
-
 export type DocumentUploaderProps = {
-	files: UploadingFile[];
 	onFilesSelected: (files: File[]) => void;
-	onRemoveFile?: (file: UploadingFile) => void;
 	accept?: string;
 	multiple?: boolean;
 	disabled?: boolean;
@@ -86,7 +71,9 @@ export function DocumentUploader({
 	const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
 		event.preventDefault();
 		event.stopPropagation();
-		setIsDragging(false);
+		if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+			setIsDragging(false);
+		}
 	};
 
 	return (
@@ -114,16 +101,16 @@ export function DocumentUploader({
 				<Button
 					type="button"
 					variant="ghost"
-					title="Add files"
-					size="icon"
+					title={`Attach PDF (up to ${MAX_PDF_LABEL})`}
+					size="icon-sm"
 					disabled={disabled}
 					onClick={openFilePicker}
-					aria-label="Attach file"
+					aria-label="Attach PDF"
 					className={cn(
-						'h-8 w-8 rounded-lg text-muted-foreground/70',
+						'h-8 w-8 rounded-lg text-muted-foreground',
 						'hover:bg-muted hover:text-foreground',
 						'transition-colors duration-150',
-						isDragging && 'text-primary bg-primary/10',
+						isDragging && 'text-primary bg-primary-subtle',
 					)}
 				>
 					<Paperclip className="h-4 w-4" />

@@ -1,4 +1,21 @@
-export type ParserStrategy = 'quality' | 'speed';
+export type ParserStrategy = 'speed' | 'quality';
+
+export type UploadStatus = 'uploading' | 'uploaded' | 'error';
+
+export interface UploadingFile {
+	id: string;
+	file: File;
+	progress: number;
+	status: UploadStatus;
+	fileId: string;
+	fileName: string;
+	scopeKey?: string;
+	error?: string;
+	vectorIndex?: string;
+	documentIds?: string[];
+	conversationId?: string;
+	fileUrl?: string;
+}
 
 export interface RagUploadPayload {
 	file: File;
