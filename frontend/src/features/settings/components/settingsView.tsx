@@ -1,39 +1,56 @@
 'use client';
 
 import { cn } from '@/src/lib/utils';
-import { useOrganization, useUser } from '@clerk/nextjs';
-import { useTheme } from 'next-themes';
-import { useEffect, useState } from 'react';
+import { useClerk, useOrganization, useUser } from '@clerk/nextjs';
 import { Monitor, Moon, Sun, Check } from 'lucide-react';
-import { CHAT_MODELS, DEFAULT_CHAT_MODEL, type ChatModelId } from '@/src/constants/chat/chatModels.constants';
+import { CHAT_MODELS } from '@/src/constants/chat/chatModels.constants';
+import { KEYBOARD_SHORTCUTS } from '@/src/constants/shortcuts.constants';
+import {
+	THEME_OPTIONS,
+	type ThemeMode,
+} from '@/src/constants/theme.constants';
+import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
+import { useThemePreference } from '@/src/hooks/useThemePreference';
 
-const KEYBOARD_SHORTCUTS = [
-	{ keys: ['Enter'], description: 'Send message' },
-	{ keys: ['Shift', 'Enter'], description: 'New line in message' },
-	{ keys: ['⌘', '/'], description: 'Open keyboard shortcuts' },
-	{ keys: ['Esc'], description: 'Close panel / cancel edit' },
-];
+const THEME_ICONS: Record<ThemeMode, typeof Sun> = {
+	light: Sun,
+	dark: Moon,
+	system: Monitor,
+};
 
-const THEME_OPTIONS = [
-	{ value: 'light', label: 'Light', icon: Sun },
-	{ value: 'dark', label: 'Dark', icon: Moon },
-	{ value: 'system', label: 'System', icon: Monitor },
-] as const;
-
-function SectionHeader({ title, description }: { title: string; description?: string }) {
+function SectionHeader({
+	title,
+	description,
+}: {
+	title: string;
+	description?: string;
+}) {
 	return (
-		<div className="mb-4">
-			<h2 className="text-[13px] font-semibold text-foreground">{title}</h2>
+		<div className="mb-3.5">
+			<h2 className="text-[13.5px] font-semibold text-foreground">{title}</h2>
 			{description && (
-				<p className="mt-0.5 text-[12px] text-muted-foreground">{description}</p>
+				<p className="mt-0.5 text-[12px] text-muted-foreground">
+					{description}
+				</p>
 			)}
 		</div>
 	);
 }
 
-function Card({ children, className }: { children: React.ReactNode; className?: string }) {
+function Card({
+	children,
+	className,
+}: {
+	children: React.ReactNode;
+	className?: string;
+}) {
 	return (
-		<div className={cn('rounded-xl border border-border bg-card overflow-hidden', className)}>
+		<div
+			className={cn(
+				'rounded-2xl border border-border bg-card overflow-hidden',
+				className,
+			)}
+		>
 			{children}
 		</div>
 	);
@@ -72,43 +89,35 @@ function Row({
 
 export default function SettingsView() {
 	const { user } = useUser();
+	const { openUserProfile } = useClerk();
 	const { organization } = useOrganization();
-	const { theme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
-	const [defaultModel, setDefaultModel] = useState<ChatModelId>(DEFAULT_CHAT_MODEL);
-
-	useEffect(() => {
-		setMounted(true);
-		const saved = localStorage.getItem('vela-default-model') as ChatModelId | null;
-		if (saved) setDefaultModel(saved);
-	}, []);
-
-	const handleModelChange = (model: ChatModelId) => {
-		setDefaultModel(model);
-		localStorage.setItem('vela-default-model', model);
-	};
+	const { mounted, themeMode, resolvedMode, setThemeMode } =
+		useThemePreference();
+	const { defaultModel, saveDefaultModel: handleModelChange } =
+		useDefaultModelPreference();
 
 	return (
-		<div className="flex h-full flex-col overflow-y-auto bg-chat-screen">
+		<div className="flex h-full flex-col overflow-y-auto bg-chat-screen scrollbar-thin">
 			{/* Page header */}
-			<div className="sticky top-0 z-10 border-b border-border bg-background px-6 py-4">
+			<div className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur-md px-5 sm:px-6 py-4">
 				<div className="mx-auto max-w-2xl">
-					<h1 className="text-[15px] font-semibold text-foreground">Settings</h1>
-					<p className="mt-0.5 text-[12px] text-muted-foreground">
-						Manage your account, appearance, and preferences
+					<h1 className="text-[15px] font-semibold text-foreground">
+						Settings
+					</h1>
+					<p className="mt-0.5 text-[12.5px] text-muted-foreground">
+						Manage workspace preferences, default model, and organization profile
 					</p>
 				</div>
 			</div>
 
-			<div className="mx-auto w-full max-w-2xl px-6 py-8 space-y-8">
-				{/* ── Account ─────────────────────────────────────────── */}
+			<div className="mx-auto w-full max-w-2xl px-5 sm:px-6 py-8 space-y-8">
+				{/* Account */}
 				<section>
 					<SectionHeader
 						title="Account"
 						description="Your profile and organization details"
 					/>
 					<Card>
-						{/* Avatar + name */}
 						<div className="flex items-center gap-4 px-5 py-4 border-b border-border">
 							{user?.imageUrl ? (
 								// eslint-disable-next-line @next/next/no-img-element
@@ -130,21 +139,22 @@ export default function SettingsView() {
 									{user?.primaryEmailAddress?.emailAddress ?? '—'}
 								</p>
 							</div>
-							<a
-								href="/user-profile"
+							<button
+								type="button"
+								onClick={() => openUserProfile()}
 								className={cn(
-									'inline-flex items-center rounded-md px-3 py-1.5',
+									'inline-flex items-center rounded-lg px-3 py-1.5 cursor-pointer',
 									'border border-border bg-background text-[12px] font-medium text-foreground',
-									'hover:border-primary/40 hover:text-primary transition-colors duration-150',
+									'hover:border-primary-border hover:text-primary transition-colors duration-150',
 								)}
 							>
 								Manage
-							</a>
+							</button>
 						</div>
 
 						{organization && (
 							<Row label="Organization" border={false}>
-								<span className="text-[13px] text-muted-foreground">
+								<span className="text-[13px] font-medium text-muted-foreground">
 									{organization.name}
 								</span>
 							</Row>
@@ -152,28 +162,34 @@ export default function SettingsView() {
 					</Card>
 				</section>
 
-				{/* ── Appearance ──────────────────────────────────────── */}
+				{/* Appearance */}
 				<section>
 					<SectionHeader
 						title="Appearance"
-						description="Choose how Vela looks on your device"
+						description="Choose how Asynx Intelligence appears on your device"
 					/>
 					<Card>
 						<div className="px-5 py-4">
-							<div className="grid grid-cols-3 gap-2">
-								{THEME_OPTIONS.map(({ value, label, icon: Icon }) => {
-									const active = mounted ? theme === value : value === 'light';
+							<div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+								{THEME_OPTIONS.map(({ value, label }) => {
+									const Icon = THEME_ICONS[value];
+									const active = mounted && themeMode === value;
+									const subtitle =
+										value === 'system' && mounted
+											? `Currently ${resolvedMode}`
+											: null;
 									return (
 										<button
 											key={value}
 											type="button"
-											onClick={() => setTheme(value)}
+											onClick={() => setThemeMode(value)}
+											aria-pressed={active}
 											className={cn(
-												'relative flex flex-col items-center gap-2.5 rounded-lg border px-4 py-4',
+												'relative flex flex-col items-center gap-1.5 rounded-xl border px-4 py-4 cursor-pointer',
 												'text-center transition-all duration-150',
 												active
 													? 'border-primary bg-primary-subtle text-primary'
-													: 'border-border bg-background text-muted-foreground hover:border-primary/30 hover:text-foreground',
+													: 'border-border bg-background text-muted-foreground hover:border-primary-border hover:text-foreground',
 											)}
 										>
 											{active && (
@@ -181,8 +197,13 @@ export default function SettingsView() {
 													<Check className="h-2.5 w-2.5 text-primary-foreground" />
 												</span>
 											)}
-											<Icon className="h-5 w-5" />
+											<Icon className="h-4 w-4" />
 											<span className="text-[12px] font-medium">{label}</span>
+											{subtitle && (
+												<span className="text-[10.5px] opacity-75">
+													{subtitle}
+												</span>
+											)}
 										</button>
 									);
 								})}
@@ -191,18 +212,18 @@ export default function SettingsView() {
 					</Card>
 				</section>
 
-				{/* ── Default model ────────────────────────────────────── */}
+				{/* Default model */}
 				<section>
 					<SectionHeader
 						title="Default model"
-						description="The model used when you start a new conversation"
+						description="Selected automatically when starting a new conversation"
 					/>
 					<Card>
 						<div className="divide-y divide-border">
 							{CHAT_MODELS.map((group) => (
 								<div key={group.provider}>
-									<div className="px-5 pt-3 pb-1">
-										<span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/50">
+									<div className="px-5 pt-3.5 pb-1.5">
+										<span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">
 											{group.provider}
 										</span>
 									</div>
@@ -214,23 +235,28 @@ export default function SettingsView() {
 												type="button"
 												onClick={() => handleModelChange(option.value)}
 												className={cn(
-													'flex w-full items-center justify-between px-5 py-3',
+													'flex w-full items-center justify-between gap-4 px-5 py-3 cursor-pointer',
 													'text-left transition-colors duration-100',
 													active
 														? 'bg-primary-subtle'
 														: 'hover:bg-muted/40',
 												)}
 											>
-												<span
-													className={cn(
-														'text-[13px] font-medium',
-														active ? 'text-primary' : 'text-foreground',
-													)}
-												>
-													{option.label}
-												</span>
+												<div className="min-w-0">
+													<p
+														className={cn(
+															'text-[13px] font-medium',
+															active ? 'text-primary' : 'text-foreground',
+														)}
+													>
+														{option.label}
+													</p>
+													<p className="mt-0.5 text-[11.5px] text-muted-foreground">
+														{option.description}
+													</p>
+												</div>
 												{active && (
-													<Check className="h-3.5 w-3.5 text-primary" />
+													<Check className="h-4 w-4 text-primary shrink-0" />
 												)}
 											</button>
 										);
@@ -241,11 +267,11 @@ export default function SettingsView() {
 					</Card>
 				</section>
 
-				{/* ── Keyboard shortcuts ───────────────────────────────── */}
+				{/* Keyboard shortcuts */}
 				<section>
 					<SectionHeader
 						title="Keyboard shortcuts"
-						description="Speed up your workflow with these shortcuts"
+						description="Navigate and compose faster across threads"
 					/>
 					<Card>
 						<div className="divide-y divide-border">
@@ -262,7 +288,7 @@ export default function SettingsView() {
 											<kbd
 												key={key}
 												className={cn(
-													'inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded px-1.5',
+													'inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-md px-1.5',
 													'border border-border bg-muted',
 													'text-[11px] font-mono font-medium text-foreground shadow-xs',
 												)}
@@ -277,14 +303,28 @@ export default function SettingsView() {
 					</Card>
 				</section>
 
-				{/* ── About ────────────────────────────────────────────── */}
+				{/* About */}
 				<section>
 					<Card>
-						<Row label="Product" border>
-							<span className="text-[13px] text-muted-foreground">Vela by Asynx Engineering</span>
+						<Row label="Platform" border>
+							<span className="text-[13px] font-medium text-foreground">
+								Asynx Intelligence
+							</span>
+						</Row>
+						<Row label="Engineered by" border>
+							<a
+								href="https://asynx.in"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="text-[13px] text-primary hover:underline underline-offset-4"
+							>
+								Asynx Engineering (asynx.in)
+							</a>
 						</Row>
 						<Row label="Version" border={false}>
-							<span className="text-[13px] font-mono text-muted-foreground">1.0.0</span>
+							<span className="text-[13px] font-mono text-muted-foreground">
+								1.0.0
+							</span>
 						</Row>
 					</Card>
 				</section>
