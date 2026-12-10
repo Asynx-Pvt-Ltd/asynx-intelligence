@@ -311,11 +311,16 @@ class LLMService:
                     "langchain-anthropic is not installed. "
                     "Install it with: pip install -U langchain-anthropic"
                 )
+            from app.core.config import settings
+
             return ChatAnthropic(
                 model=model_name,
                 streaming=streaming,
                 api_key=api_key,
-                base_url="https://asynx-intelligence-resource.services.ai.azure.com/anthropic/",
+                base_url=(
+                    settings.ANTHROPIC_BASE_URL
+                    or "https://asynx-intelligence-resource.services.ai.azure.com/anthropic/"
+                ),
                 **kwargs,
             )
 

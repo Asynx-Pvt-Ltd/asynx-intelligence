@@ -21,23 +21,31 @@ export async function GET(req: NextRequest) {
 	upstreamUrl.searchParams.set('skip', skip);
 	upstreamUrl.searchParams.set('limit', limit);
 
-	const upstream = await fetch(upstreamUrl.toString(), {
-		method: 'GET',
-		headers: {
-			Accept: 'application/json',
-		},
-		cache: 'no-store',
-	});
+	try {
+		const upstream = await fetch(upstreamUrl.toString(), {
+			method: 'GET',
+			headers: {
+				Accept: 'application/json',
+			},
+			cache: 'no-store',
+		});
 
-	const text = await upstream.text();
+		const text = await upstream.text();
 
-	return new NextResponse(text, {
-		status: upstream.status,
-		headers: {
-			'Content-Type':
-				upstream.headers.get('Content-Type') ?? 'application/json',
-		},
-	});
+		return new NextResponse(text, {
+			status: upstream.status,
+			headers: {
+				'Content-Type':
+					upstream.headers.get('Content-Type') ?? 'application/json',
+			},
+		});
+	} catch (err) {
+		console.error('Proxy get conversations error:', err);
+		return NextResponse.json(
+			{ error: 'AI service unavailable. Ensure the AI backend is running.' },
+			{ status: 503 },
+		);
+	}
 }
 
 export async function POST(req: NextRequest) {
@@ -56,23 +64,31 @@ export async function POST(req: NextRequest) {
 		...(typeof json.is_draft === 'boolean' ? { is_draft: json.is_draft } : {}),
 	};
 
-	const upstream = await fetch(`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Accept: 'application/json',
-		},
-		body: JSON.stringify(payload),
-		cache: 'no-store',
-	});
+	try {
+		const upstream = await fetch(`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}`, {
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+				Accept: 'application/json',
+			},
+			body: JSON.stringify(payload),
+			cache: 'no-store',
+		});
 
-	const text = await upstream.text();
+		const text = await upstream.text();
 
-	return new NextResponse(text, {
-		status: upstream.status,
-		headers: {
-			'Content-Type':
-				upstream.headers.get('Content-Type') ?? 'application/json',
-		},
-	});
+		return new NextResponse(text, {
+			status: upstream.status,
+			headers: {
+				'Content-Type':
+					upstream.headers.get('Content-Type') ?? 'application/json',
+			},
+		});
+	} catch (err) {
+		console.error('Proxy create conversation error:', err);
+		return NextResponse.json(
+			{ error: 'AI service unavailable. Ensure the AI backend is running.' },
+			{ status: 503 },
+		);
+	}
 }

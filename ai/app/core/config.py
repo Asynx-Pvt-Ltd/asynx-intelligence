@@ -13,7 +13,7 @@ def parse_cors(v: Any) -> List[str] | str:
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Asynx Intelligence API"
-    model_config = SettingsConfigDict(env_file=".env")
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     API_V1_STR: str = "/api/v1"
     ENVIRONMENT: Literal["local", "staging", "production"] = "local"
@@ -22,7 +22,9 @@ class Settings(BaseSettings):
 
     OPENAI_API_KEY: str
     ANTHROPIC_API_KEY: str | None = None
+    ANTHROPIC_BASE_URL: str | None = None
     XAI_API_KEY: str | None = None
+    INTERNAL_API_KEY: str | None = None
     
     LLAMA_CLOUD_API_KEY: Optional[str] = None
 

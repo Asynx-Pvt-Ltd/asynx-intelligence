@@ -30,33 +30,41 @@ export async function POST(req: NextRequest) {
 		...data,
 	};
 
-	const upstream = await fetch(`${BACKEND_URL}${API_ENDPOINTS.CHAT.STREAM}`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
-			Accept: 'text/event-stream',
-		},
-		body: JSON.stringify(payload),
-		cache: 'no-store',
-	});
-
-	if (!upstream.ok || !upstream.body) {
-		const errorText = await upstream.text();
-		return new NextResponse(errorText || 'Upstream error', {
-			status: upstream.status,
+	try {
+		const upstream = await fetch(`${BACKEND_URL}${API_ENDPOINTS.CHAT.STREAM}`, {
+			method: 'POST',
 			headers: {
 				'Content-Type': 'application/json',
+				Accept: 'text/event-stream',
+			},
+			body: JSON.stringify(payload),
+			cache: 'no-store',
+		});
+
+		if (!upstream.ok || !upstream.body) {
+			const errorText = await upstream.text();
+			return new NextResponse(errorText || 'Upstream error', {
+				status: upstream.status,
+				headers: {
+					'Content-Type': 'application/json',
+				},
+			});
+		}
+
+		return new NextResponse(upstream.body, {
+			status: 200,
+			headers: {
+				'Content-Type': 'text/event-stream; charset=utf-8',
+				'Cache-Control': 'no-cache, no-transform',
+				Connection: 'keep-alive',
+				'X-Accel-Buffering': 'no',
 			},
 		});
+	} catch (err) {
+		console.error('Proxy chat stream error:', err);
+		return NextResponse.json(
+			{ error: 'AI service unavailable. Ensure the AI backend is running.' },
+			{ status: 503 },
+		);
 	}
-
-	return new NextResponse(upstream.body, {
-		status: 200,
-		headers: {
-			'Content-Type': 'text/event-stream; charset=utf-8',
-			'Cache-Control': 'no-cache, no-transform',
-			Connection: 'keep-alive',
-			'X-Accel-Buffering': 'no',
-		},
-	});
 }
