@@ -22,4 +22,6 @@ dependencies = [
     "psycopg2-binary>=2.9.12",
     "pypdf>=4.0.0",
     "alembic>=1.18.4",
+    "cryptography>=44.0.0",
+    "httpx>=0.28.0",
 ]

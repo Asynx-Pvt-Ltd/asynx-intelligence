@@ -7,6 +7,7 @@ from app.core.db import Base
 from app.core.config import settings
 
 from app.models.chat import Conversation, ConversationMessage
+from app.models.org_config import OrganizationAIConfig, TenantDailyUsage
 
 
 from alembic import context
@@ -15,7 +16,9 @@ from alembic import context
 # access to the values within the .ini file in use.
 config = context.config
 
-config.set_main_option("sqlalchemy.url", settings.POSTGRES_URI)
+config.set_main_option(
+    "sqlalchemy.url", settings.sqlalchemy_database_uri.replace("%", "%%")
+)
 
 # Interpret the config file for Python logging.
 # This line sets up loggers basically.

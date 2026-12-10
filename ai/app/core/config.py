@@ -1,6 +1,6 @@
 from typing import Literal, Annotated, Any, List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import HttpUrl, AnyUrl, BeforeValidator, computed_field
+from pydantic import HttpUrl, AnyUrl, BeforeValidator, computed_field, field_validator
 
 
 def parse_cors(v: Any) -> List[str] | str:
@@ -20,11 +20,52 @@ class Settings(BaseSettings):
     SENTRY_DSN: HttpUrl | None = None
     POSTGRES_URI: str
 
-    OPENAI_API_KEY: str
+    @field_validator(
+        "SENTRY_DSN",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_BASE_URL",
+        "XAI_API_KEY",
+        "INTERNAL_API_KEY",
+        "PRIVATE_LLM_BASE_URL",
+        "PRIVATE_LLM_MODEL",
+        "PRIVATE_EMBEDDING_BASE_URL",
+        "LLAMA_CLOUD_API_KEY",
+        "CONFIG_ENCRYPTION_KEY",
+        "SANDBOX_DEFAULT_MODEL",
+        "ALLOW_PRIVATE_NETWORK_ENDPOINTS",
+        mode="before",
+    )
+    @classmethod
+    def empty_str_to_none(cls, value: Any) -> Any:
+        """Normalize empty or whitespace-only optional config strings to None."""
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    OPENAI_API_KEY: str | None = None
     ANTHROPIC_API_KEY: str | None = None
     ANTHROPIC_BASE_URL: str | None = None
     XAI_API_KEY: str | None = None
     INTERNAL_API_KEY: str | None = None
+    REQUIRE_INTERNAL_AUTH: bool = False
+    CONFIG_ENCRYPTION_KEY: str | None = None
+    ALLOW_PRIVATE_NETWORK_ENDPOINTS: Optional[bool] = None
+
+    DEMO_DAILY_CHAT_LIMIT: int = 25
+    DEMO_DAILY_PDF_LIMIT: int = 3
+    DEMO_RPM_LIMIT: int = 10
+    DEMO_MAX_TOKENS: int = 2048
+    DEMO_MAX_K: int = 10
+    SANDBOX_DEFAULT_MODEL: Optional[str] = "gpt-5-mini"
+
+    PRIVATE_LLM_BASE_URL: str | None = None
+    PRIVATE_LLM_API_KEY: str = "local"
+    PRIVATE_LLM_MODEL: str | None = None
+
+    EMBEDDING_PROVIDER: Literal["openai", "private"] = "openai"
+    PRIVATE_EMBEDDING_BASE_URL: str | None = None
+    PRIVATE_EMBEDDING_MODEL: str = "nomic-embed-text"
     
     LLAMA_CLOUD_API_KEY: Optional[str] = None
 
@@ -33,12 +74,30 @@ class Settings(BaseSettings):
         []
     )
 
+    @property
+    def sqlalchemy_database_uri(self) -> str:
+        """Return POSTGRES_URI normalized to the psycopg v3 SQLAlchemy dialect."""
+        uri = self.POSTGRES_URI.strip()
+        if uri.startswith("postgresql://"):
+            return uri.replace("postgresql://", "postgresql+psycopg://", 1)
+        if uri.startswith("postgres://"):
+            return uri.replace("postgres://", "postgresql+psycopg://", 1)
+        return uri
+
+    @property
+    def allow_private_network_endpoints(self) -> bool:
+        """Whether private/loopback network endpoints are permitted for org AI configs."""
+        if self.ALLOW_PRIVATE_NETWORK_ENDPOINTS is not None:
+            return self.ALLOW_PRIVATE_NETWORK_ENDPOINTS
+        return self.ENVIRONMENT != "production"
+
     @computed_field  # type: ignore[prop-decorator]
     @property
     def all_cors_origins(self) -> List[str]:
-        return [str(origin).rstrip("/") for origin in self.BACKEND_CORS_ORIGINS] + [
-            self.FRONTEND_HOST
-        ]
+        origins = [str(origin).rstrip("/") for origin in self.BACKEND_CORS_ORIGINS]
+        if self.FRONTEND_HOST:
+            origins.append(self.FRONTEND_HOST.rstrip("/"))
+        return origins
 
 
 settings = Settings()

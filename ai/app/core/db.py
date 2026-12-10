@@ -1,18 +1,30 @@
 import logging
 from typing import Generator
 
-from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy import create_engine, text
+from sqlalchemy.orm import Session, declarative_base, sessionmaker
 
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+_db_uri = settings.sqlalchemy_database_uri
+_is_postgres = _db_uri.startswith("postgresql")
+
 engine = create_engine(
-    settings.POSTGRES_URI,
+    _db_uri,
     pool_pre_ping=True,
     echo=False,  # Set to True for debugging SQL queries
+    **(
+        {
+            "pool_size": 5,
+            "max_overflow": 5,
+            "pool_recycle": 300,
+            "connect_args": {"connect_timeout": 10},
+        }
+        if _is_postgres
+        else {}
+    ),
 )
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -34,11 +46,24 @@ def get_db() -> Generator[Session, None, None]:
 def init_db() -> None:
     """
     Create all tables defined in Base metadata.
-    Safe to call multiple times (idempotent).
+    Uses a transaction-scoped PostgreSQL advisory lock when supported,
+    safe across both direct connections and connection poolers.
     """
+    import app.models  # noqa: F401
+
     try:
-        Base.metadata.create_all(bind=engine)
-        logger.info("Chat history tables created (if not already exist).")
+        if engine.dialect.name == "postgresql":
+            with engine.begin() as conn:
+                try:
+                    conn.execute(text("SELECT pg_advisory_xact_lock(74219)"))
+                except Exception as lock_err:
+                    logger.warning(
+                        f"Skipping advisory lock during init_db (restricted DB role or unsupported pooler): {lock_err}"
+                    )
+                Base.metadata.create_all(bind=conn)
+        else:
+            Base.metadata.create_all(bind=engine)
+        logger.info("Database tables initialized (if not already existing).")
     except Exception as e:
-        logger.error(f"Failed to create chat history tables: {e}")
+        logger.error(f"Failed to initialize database tables: {e}")
         raise

@@ -25,7 +25,6 @@ class RAGDeleteResponse(BaseModel):
 
 class ConversationRAGUpdate(BaseModel):
     vector_index: str
-    document_ids: List[str]
 
 class AttachedFile(BaseModel):
     file_id: UUID

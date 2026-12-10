@@ -15,7 +15,13 @@ class AIBackendException(Exception):
     All custom exceptions inherit from this.
     """
     
-    def __init__(self, message: str, status_code: int = 500, detail: Optional[str] = None):
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 500,
+        detail: Optional[Any] = None,
+        headers: Optional[Dict[str, str]] = None,
+    ):
         """
         Initialize exception.
         
@@ -23,15 +29,21 @@ class AIBackendException(Exception):
             message: Error message for logging
             status_code: HTTP status code to return
             detail: User-facing error detail (if different from message)
+            headers: Optional HTTP headers to attach to the response
         """
         self.message = message
         self.status_code = status_code
-        self.detail = detail or message
+        self.detail: Any = detail if detail is not None else message
+        self.headers = headers
         super().__init__(self.message)
     
     def to_http_exception(self) -> HTTPException:
         """Convert this exception to an HTTPException for FastAPI."""
-        return HTTPException(status_code=self.status_code, detail=self.detail)
+        return HTTPException(
+            status_code=self.status_code,
+            detail=self.detail,
+            headers=self.headers,
+        )
 
 
 class RAGRetrievalError(AIBackendException):
@@ -143,6 +155,34 @@ class InvalidInputError(AIBackendException):
             message: Description of what is invalid
         """
         super().__init__(message, status_code=400, detail=message)
+
+
+class QuotaExceededError(AIBackendException):
+    """Raised when an organization exceeds its Sandbox rate or daily quota."""
+
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        limit: int,
+        retry_after: int,
+    ):
+        """Initialize 429 quota exceeded error with structured detail and Retry-After header."""
+        self.code = code
+        self.limit = limit
+        self.retry_after = max(1, int(retry_after))
+        detail: Dict[str, Any] = {
+            "code": code,
+            "message": message,
+            "limit": limit,
+            "retry_after": self.retry_after,
+        }
+        super().__init__(
+            message=message,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=detail,
+            headers={"Retry-After": str(self.retry_after)},
+        )
 
 
 # Error response builders

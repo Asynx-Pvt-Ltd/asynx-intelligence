@@ -41,14 +41,13 @@ class ConversationBase(BaseModel):
     org_id: str
 
 
-class ConversationCreate(ConversationBase):
+class ConversationCreate(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
     is_draft: bool = True
 
 
 class ConversationUpdate(BaseModel):
-    title: Optional[str] = None
-    vector_index: Optional[str] = None
-    document_ids: Optional[List[str]] = None
+    title: Optional[str] = Field(default=None, min_length=1, max_length=255)
     is_draft: Optional[bool] = None
     model_name: Optional[str] = None
 
@@ -57,7 +56,7 @@ class Conversation(ConversationBase):
     id: UUID
     vector_index: Optional[str] = None
     is_draft: bool = True
-    model_name:Optional[str] = None
+    model_name: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -94,3 +93,7 @@ class ConversationWithMessages(Conversation):
 class DeleteAttachedFileRequest(BaseModel):
     message_id: UUID
     file_id: str
+
+
+class ConversationMessageEditRequest(BaseModel):
+    content: str = Field(..., min_length=1)

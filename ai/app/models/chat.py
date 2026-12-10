@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Column, String, DateTime, ForeignKey, JSON, Text, ARRAY, Boolean
 from sqlalchemy.dialects.postgresql import UUID
@@ -24,8 +24,15 @@ class Conversation(Base):
     model_name = Column(String(255), nullable=True, index=True)
     is_draft = Column(Boolean, default=True, nullable=False, index=True)
     
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
+    updated_at = Column(
+        DateTime,
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
 
     messages = relationship("ConversationMessage", back_populates="conversation", cascade="all, delete-orphan")
 
@@ -44,6 +51,8 @@ class ConversationMessage(Base):
     model_name = Column(String(255), nullable=True)
     reasoning_content = Column(Text, nullable=True)
     usage = Column(JSON, nullable=True)  # stores token usage as JSONB
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    created_at = Column(
+        DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
+    )
 
     conversation = relationship("Conversation", back_populates="messages")
