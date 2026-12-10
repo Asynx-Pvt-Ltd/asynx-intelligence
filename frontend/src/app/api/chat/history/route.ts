@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
 		title: json.title ?? 'New Chat',
 		user_id: userId,
 		org_id: orgId,
+		...(typeof json.is_draft === 'boolean' ? { is_draft: json.is_draft } : {}),
 	};
 
 	const upstream = await fetch(`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}`, {

@@ -5,6 +5,15 @@ import type { AttachedFile } from '@/src/features/documents/types/documentTypes'
 
 const API_BASE = API_ENDPOINTS.NEXT_URL;
 
+async function readErrorMessage(res: Response, fallback: string): Promise<string> {
+	try {
+		const data = (await res.json()) as { error?: string; detail?: string };
+		return data.error || data.detail || fallback;
+	} catch {
+		return fallback;
+	}
+}
+
 /** Fetches all non-draft conversations for the active tenant. */
 export async function getConversations(): Promise<Conversation[]> {
 	const url = `${API_BASE}${API_ENDPOINTS.CHAT.HISTORY}`;
@@ -15,7 +24,7 @@ export async function getConversations(): Promise<Conversation[]> {
 	});
 
 	if (!res.ok) {
-		throw new Error('Failed to fetch conversations');
+		throw new Error(await readErrorMessage(res, 'Failed to fetch conversations'));
 	}
 
 	return res.json();
@@ -52,7 +61,7 @@ export async function createConversation(payload: {
 	});
 
 	if (!res.ok) {
-		throw new Error('Failed to create conversation');
+		throw new Error(await readErrorMessage(res, 'Failed to create conversation'));
 	}
 
 	return res.json();
@@ -113,7 +122,7 @@ export async function addConversationMessage(
 	);
 
 	if (!res.ok) {
-		throw new Error('Failed to save message');
+		throw new Error(await readErrorMessage(res, 'Failed to save message'));
 	}
 
 	return res.json();

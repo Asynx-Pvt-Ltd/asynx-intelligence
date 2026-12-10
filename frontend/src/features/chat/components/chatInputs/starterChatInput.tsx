@@ -62,6 +62,7 @@ const SUGGESTED_PROMPTS = [
 const StarterChatInput = () => {
 	const router = useRouter();
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [submitError, setSubmitError] = useState<string | null>(null);
 	const [promptSeed, setPromptSeed] = useState<ChatInputPromptSeed>({
 		text: '',
 		version: 0,
@@ -97,8 +98,9 @@ const StarterChatInput = () => {
 		prompt,
 		files,
 	}: ChatSubmitPayload) => {
+		setSubmitError(null);
+		setIsSubmitting(true);
 		try {
-			setIsSubmitting(true);
 			const uploadedFiles = files.filter(
 				(f) => f.status === 'uploaded' && f.conversationId,
 			);
@@ -122,8 +124,13 @@ const StarterChatInput = () => {
 			bumpConversationsDirty();
 			setPendingPrompt(prompt);
 			router.push(`/chat/${conversationId}?model=${selectedModel}`);
-		} catch {
-			/* no-op */
+		} catch (err) {
+			setSubmitError(
+				err instanceof Error
+					? err.message
+					: 'Unable to start conversation. Please try again.',
+			);
+			throw err;
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -163,6 +170,14 @@ const StarterChatInput = () => {
 					placeholder={`Ask a question, paste context, or attach a PDF (up to ${MAX_PDF_LABEL})…`}
 					promptSeed={promptSeed}
 				/>
+				{submitError && (
+					<p
+						role="alert"
+						className="text-center text-[12px] font-medium text-destructive"
+					>
+						{submitError}
+					</p>
+				)}
 				<p className="text-center text-[11.5px] text-muted-foreground/80">
 					PDFs up to {MAX_PDF_LABEL} · Organization-scoped RAG · Multi-model streaming
 				</p>

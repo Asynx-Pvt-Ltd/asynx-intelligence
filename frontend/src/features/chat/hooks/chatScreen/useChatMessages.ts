@@ -93,7 +93,7 @@ export const useChatMessages = ({
 			setMessages((prev) => [...prev, userMsg, assistantMsg]);
 
 			try {
-				await addConversationMessage(chatId, {
+				const persistUserMessage = addConversationMessage(chatId, {
 					role: 'user',
 					content: userMsg.content,
 					attached_files: attachedFiles,
@@ -103,12 +103,12 @@ export const useChatMessages = ({
 					messages: [...baseMessages, userMsg],
 					conversation_id: chatId,
 					model_name: modelForThisRun,
-					k: 20,
+					k: 8,
 					kwargs: {},
 				};
 
-				const { fullContent, fullReasoning, aborted } =
-					await streamChatResponse(
+				const [{ fullContent, fullReasoning, aborted }] = await Promise.all([
+					streamChatResponse(
 						payload,
 						(chunk) => {
 							if (streamRunIdRef.current !== currentRunId) return;
@@ -148,7 +148,9 @@ export const useChatMessages = ({
 							});
 						},
 						controller.signal,
-					);
+					),
+					persistUserMessage,
+				]);
 
 				if (streamRunIdRef.current !== currentRunId) return;
 				setStreamingIndex(null);

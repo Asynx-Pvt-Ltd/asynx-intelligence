@@ -1,3 +1,4 @@
+import { API_ENDPOINTS } from '@/src/constants/api.constants';
 import type {
 	ChatRequest,
 	StreamResult,
@@ -13,14 +14,17 @@ export async function streamChatResponse(
 	onChunk?: (chunk: { token?: string; reasoning?: string }) => void,
 	signal?: AbortSignal,
 ): Promise<StreamResult> {
-	const response = await fetch('/api/chat/stream', {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json',
+	const response = await fetch(
+		`${API_ENDPOINTS.NEXT_URL}${API_ENDPOINTS.CHAT.STREAM}`,
+		{
+			method: 'POST',
+			headers: {
+				'Content-Type': 'application/json',
+			},
+			body: JSON.stringify(payload),
+			signal,
 		},
-		body: JSON.stringify(payload),
-		signal,
-	});
+	);
 
 	if (!response.ok) {
 		const errorText = await response.text();

@@ -1,7 +1,7 @@
 'use client';
 
 import { AssistantRuntimeProvider } from '@assistant-ui/react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { selectScopedFiles } from '@/src/features/documents/lib/documentUtils';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
 import { useChatScreenRefs } from '../hooks/chatScreen/useChatScreenRefs';
@@ -42,6 +42,16 @@ export default function ChatScreen({
 		[allFiles, chatId],
 	);
 
+	const prevChatIdRef = useRef(chatId);
+	useEffect(() => {
+		if (prevChatIdRef.current === chatId) return;
+		prevChatIdRef.current = chatId;
+		initializedRef.current = false;
+		streamRunIdRef.current += 1;
+		stopStreaming();
+		setMessages([]);
+	}, [chatId, initializedRef, streamRunIdRef, stopStreaming, setMessages]);
+
 	usePendingPromptInit({
 		chatId,
 		isHydrating,
@@ -59,13 +69,6 @@ export default function ChatScreen({
 		selectedModel,
 		files: scopedFiles,
 	});
-
-	useEffect(() => {
-		initializedRef.current = false;
-		streamRunIdRef.current += 1;
-		stopStreaming();
-		setMessages([]);
-	}, [chatId, initializedRef, streamRunIdRef, stopStreaming, setMessages]);
 
 	useEffect(() => {
 		messagesRef.current = messages;

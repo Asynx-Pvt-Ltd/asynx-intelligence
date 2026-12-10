@@ -1,5 +1,5 @@
 export const API_ENDPOINTS = {
-	NEXT_URL: process.env.NEXT_PUBLIC_APP_URL ?? '',
+	NEXT_URL: '/api',
 	SERVER_URL: process.env.NEXT_PUBLIC_API_URL ?? '',
 	CHAT: {
 		STREAM: '/chat/stream',
