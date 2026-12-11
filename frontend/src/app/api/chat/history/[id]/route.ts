@@ -1,8 +1,7 @@
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
+import { proxyToAiBackend } from '@/src/lib/aiProxy';
 import { requireTenantAuth } from '@/src/lib/verifyTenant';
 import { NextRequest, NextResponse } from 'next/server';
-
-const BACKEND_URL = API_ENDPOINTS.SERVER_URL;
 
 type RouteContext = {
 	params: Promise<{
@@ -11,101 +10,52 @@ type RouteContext = {
 };
 
 export async function GET(_: NextRequest, context: RouteContext) {
-	const { error } = await requireTenantAuth();
-
-	if (error) {
-		return error;
+	const tenant = await requireTenantAuth();
+	if (tenant.error) {
+		return tenant.error;
 	}
 
 	const { id } = await context.params;
-
-	const upstream = await fetch(
-		`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}/${id}`,
-		{
-			method: 'GET',
-			headers: {
-				Accept: 'application/json',
-			},
-			cache: 'no-store',
-		},
-	);
-
-	const text = await upstream.text();
-
-	return new NextResponse(text, {
-		status: upstream.status,
-		headers: {
-			'Content-Type':
-				upstream.headers.get('Content-Type') ?? 'application/json',
-		},
+	return proxyToAiBackend({
+		path: `${API_ENDPOINTS.CHAT.HISTORY}/${encodeURIComponent(id)}`,
+		method: 'GET',
+		tenant,
 	});
 }
 
 export async function PATCH(req: NextRequest, context: RouteContext) {
-	const { error } = await requireTenantAuth();
-
-	if (error) {
-		return error;
+	const tenant = await requireTenantAuth();
+	if (tenant.error) {
+		return tenant.error;
 	}
 
 	const { id } = await context.params;
-	const json = await req.json().catch(() => ({}));
+	const raw: unknown = await req.json().catch(() => null);
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+		return NextResponse.json(
+			{ error: 'Invalid JSON request body' },
+			{ status: 400 },
+		);
+	}
 
-	const payload = {
-		...json,
-	};
-
-	const upstream = await fetch(
-		`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}/${id}`,
-		{
-			method: 'PATCH',
-			headers: {
-				'Content-Type': 'application/json',
-				Accept: 'application/json',
-			},
-			body: JSON.stringify(payload),
-			cache: 'no-store',
-		},
-	);
-
-	const text = await upstream.text();
-
-	return new NextResponse(text, {
-		status: upstream.status,
-		headers: {
-			'Content-Type':
-				upstream.headers.get('Content-Type') ?? 'application/json',
-		},
+	return proxyToAiBackend({
+		path: `${API_ENDPOINTS.CHAT.HISTORY}/${encodeURIComponent(id)}`,
+		method: 'PATCH',
+		tenant,
+		body: raw as Record<string, unknown>,
 	});
 }
 
 export async function DELETE(_: NextRequest, context: RouteContext) {
-	const { error } = await requireTenantAuth();
-
-	if (error) {
-		return error;
+	const tenant = await requireTenantAuth();
+	if (tenant.error) {
+		return tenant.error;
 	}
 
 	const { id } = await context.params;
-
-	const upstream = await fetch(
-		`${BACKEND_URL}${API_ENDPOINTS.CHAT.HISTORY}/${id}`,
-		{
-			method: 'DELETE',
-			headers: {
-				Accept: 'application/json',
-			},
-			cache: 'no-store',
-		},
-	);
-
-	const text = await upstream.text();
-
-	return new NextResponse(text, {
-		status: upstream.status,
-		headers: {
-			'Content-Type':
-				upstream.headers.get('Content-Type') ?? 'application/json',
-		},
+	return proxyToAiBackend({
+		path: `${API_ENDPOINTS.CHAT.HISTORY}/${encodeURIComponent(id)}`,
+		method: 'DELETE',
+		tenant,
 	});
 }

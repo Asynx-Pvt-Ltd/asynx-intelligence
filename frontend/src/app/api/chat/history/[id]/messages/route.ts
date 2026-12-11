@@ -1,99 +1,55 @@
-import { NextRequest, NextResponse } from 'next/server';
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
+import { proxyToAiBackend } from '@/src/lib/aiProxy';
 import { requireTenantAuth } from '@/src/lib/verifyTenant';
+import { NextRequest, NextResponse } from 'next/server';
 
-const SERVER_URL = API_ENDPOINTS.SERVER_URL;
+type RouteContext = {
+	params: Promise<{ id: string }>;
+};
 
-export async function POST(
+async function forwardMessageMutation(
 	request: NextRequest,
-	context: { params: Promise<{ id: string }> },
-) {
-	try {
-		const { error } = await requireTenantAuth();
-		if (error) return error;
+	context: RouteContext,
+	method: 'POST' | 'PATCH',
+	fallbackErrorMessage: string,
+): Promise<NextResponse> {
+	const tenant = await requireTenantAuth();
+	if (tenant.error) {
+		return tenant.error;
+	}
 
-		const body = await request.json();
-		const { id } = await context.params;
-
-		const backendResponse = await fetch(
-			`${SERVER_URL}${API_ENDPOINTS.CHAT.HISTORY}/${id}/messages`,
-			{
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-				},
-				body: JSON.stringify(body),
-				cache: 'no-store',
-			},
-		);
-
-		const data = await backendResponse.json();
-
-		if (!backendResponse.ok) {
-			return NextResponse.json(
-				{
-					error: data?.detail || data?.error || 'Failed to save message',
-				},
-				{ status: backendResponse.status },
-			);
-		}
-
-		return NextResponse.json(data, { status: backendResponse.status });
-	} catch (error) {
-		console.error('Proxy add message error:', error);
-
+	const raw: unknown = await request.json().catch(() => null);
+	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
 		return NextResponse.json(
-			{ error: 'Internal proxy server error' },
-			{ status: 500 },
+			{ error: 'Invalid JSON request body' },
+			{ status: 400 },
 		);
 	}
+
+	const { id } = await context.params;
+	return proxyToAiBackend({
+		path: `${API_ENDPOINTS.CHAT.HISTORY}/${encodeURIComponent(id)}/messages`,
+		method,
+		tenant,
+		body: raw as Record<string, unknown>,
+		fallbackErrorMessage,
+	});
 }
 
-export async function PATCH(
-	request: NextRequest,
-	context: { params: Promise<{ id: string }> },
-) {
-	try {
-		const { error } = await requireTenantAuth();
-		if (error) return error;
+export async function POST(request: NextRequest, context: RouteContext) {
+	return forwardMessageMutation(
+		request,
+		context,
+		'POST',
+		'Failed to save message',
+	);
+}
 
-		const body = await request.json();
-		const { id } = await context.params;
-
-		// body should contain: { message_id: string, file_id: string }
-		const backendResponse = await fetch(
-			`${SERVER_URL}${API_ENDPOINTS.CHAT.HISTORY}/${id}/messages`,
-			{
-				method: 'PATCH',
-				headers: {
-					'Content-Type': 'application/json',
-				},
-				body: JSON.stringify(body),
-				cache: 'no-store',
-			},
-		);
-
-		const data = await backendResponse.json();
-
-		if (!backendResponse.ok) {
-			return NextResponse.json(
-				{
-					error:
-						data?.detail ||
-						data?.error ||
-						'Failed to delete attached file from message',
-				},
-				{ status: backendResponse.status },
-			);
-		}
-
-		return NextResponse.json(data, { status: backendResponse.status });
-	} catch (error) {
-		console.error('Proxy delete attached file error:', error);
-
-		return NextResponse.json(
-			{ error: 'Internal proxy server error' },
-			{ status: 500 },
-		);
-	}
+export async function PATCH(request: NextRequest, context: RouteContext) {
+	return forwardMessageMutation(
+		request,
+		context,
+		'PATCH',
+		'Failed to delete attached file from message',
+	);
 }

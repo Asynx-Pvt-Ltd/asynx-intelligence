@@ -9,9 +9,15 @@ export const ragUploadSchema = z
 			.refine((file) => file.size > 0, {
 				message: 'Uploaded file is empty.',
 			})
-			.refine((file) => file.type === 'application/pdf', {
-				message: 'Only PDF files are allowed.',
-			})
+			.refine(
+				(file) =>
+					file.type === 'application/pdf' ||
+					file.type === '' ||
+					file.type === 'application/octet-stream',
+				{
+					message: 'Only PDF files are allowed.',
+				},
+			)
 			.refine((file) => file.name.toLowerCase().endsWith('.pdf'), {
 				message: 'File must have a .pdf extension.',
 			})
@@ -21,7 +27,9 @@ export const ragUploadSchema = z
 
 		org_id: z.string({ message: 'organization id is required' }).min(1),
 		user_id: z.string({ message: 'user id is required' }).min(1),
-		conversation_id: z.string().optional(),
+		conversation_id: z
+			.string({ message: 'conversation_id is required.' })
+			.uuid({ message: 'conversation_id must be a valid UUID.' }),
 
 		chunk_size: z.coerce
 			.number({
@@ -53,7 +61,7 @@ export const ragDeleteSchema = z.object({
 		.string({ message: 'vector_index is required.' })
 		.trim()
 		.min(1, 'vector_index is required.')
-		.max(100, 'vector_index is too long.')
+		.max(300, 'vector_index is too long.')
 		.regex(/^[a-zA-Z0-9_-]+$/, {
 			message:
 				'vector_index can only contain letters, numbers, underscores, and hyphens.',

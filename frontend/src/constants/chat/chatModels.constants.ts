@@ -24,6 +24,16 @@ export const CHAT_MODELS = [
 			},
 		],
 	},
+	{
+		provider: 'PRIVATE',
+		options: [
+			{
+				label: 'Private Local LLM',
+				value: 'private:default',
+				description: 'Self-hosted model via Ollama, LM Studio, or MLX on local hardware',
+			},
+		],
+	},
 ] as const;
 
 export type ChatModelGroup = (typeof CHAT_MODELS)[number];
