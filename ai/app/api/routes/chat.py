@@ -1,118 +1,181 @@
+import asyncio
 import json
-from typing import Optional
-from uuid import UUID
-from fastapi import APIRouter, HTTPException, Depends
-from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
+import logging
+from typing import Any, Dict, List, Optional, Tuple
 
-from app.core.db import get_db
-from app.core.rag.dependencies import get_rag
-from app.schemas.chat import ChatRequest, ChatResponse
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from langchain_core.documents import Document
+
+from app.api.deps import TenantContext, get_tenant_context
+from app.api.routes import chat_history
+from app.core.chat_history import ChatHistoryService
+from app.core.db import SessionLocal
+from app.core.exceptions import (
+    ERROR_MESSAGES,
+    AIBackendException,
+    ConversationNotFoundError,
+    InvalidInputError,
+    UnauthorizedAccessError,
+)
 from app.core.llm import LLMService
-from app.core.chat_history import ChatHistoryService,ConversationUpdate
 from app.core.message_utils import (
     extract_last_user_message,
     prepare_messages_for_llm,
 )
-from app.core.exceptions import (
-    ERROR_MESSAGES,
-    ConversationNotFoundError,
-)
-
-# Chat history sub‑router
-from app.api.routes import chat_history
+from app.core.org_ai_config import OrgResolvedCredentials, resolve_org_credentials
+from app.core.rag.dependencies import get_rag
+from app.core.rate_limit import consume_sandbox_quota, sanitize_k, sanitize_llm_options
+from app.schemas.chat import ChatRequest, ChatResponse, ConversationUpdate
 
 router = APIRouter(prefix="/chat", tags=["Chat Bot"])
+logger = logging.getLogger("app.chat")
+
+
+def _extract_text_content(content: Any) -> str:
+    """Normalize LangChain message/chunk content (str or block list) to plain text."""
+    if content is None:
+        return ""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: List[str] = []
+        for block in content:
+            if isinstance(block, str):
+                parts.append(block)
+            elif isinstance(block, dict):
+                block_type = block.get("type")
+                if block_type in (None, "text", "output_text") and isinstance(
+                    block.get("text"), str
+                ):
+                    parts.append(block["text"])
+        return "".join(parts)
+    return str(content)
 
 
 def _retrieve_context(
-    conversation_id: Optional[UUID],
     vector_index: Optional[str],
     query: str,
     k: int,
-    db: Session
-):
-    """
-    Retrieve RAG context for a query.
-    
-    If conversation_id is provided, loads the conversation to find its vector_index.
-    If vector_index is provided directly, uses it.
-    If neither, returns None (no RAG context).
-    
-    Args:
-        conversation_id: Optional conversation UUID to look up vector_index from
-        vector_index: Optional vector_index to use directly
-        query: Query text for similarity search
-        k: Number of documents to retrieve
-        db: Database session
-        
-    Returns:
-        List of Document objects, or None if no vector_index available
-        
-    Raises:
-        ConversationNotFoundError: If conversation_id provided but not found in DB
-    """
-    # If conversation_id is provided, load conversation and use its vector_index
-    if conversation_id:
-        conversation = ChatHistoryService.get_conversation(db, conversation_id)
-        if not conversation:
-            raise ConversationNotFoundError(str(conversation_id))
-        vector_index = conversation.vector_index
-    
-    # If no vector_index (either from conversation or direct parameter), return None
-    if not vector_index:
+    creds: OrgResolvedCredentials,
+) -> Optional[List[Document]]:
+    """Retrieve RAG context documents for a verified org-scoped vector index."""
+    if not vector_index or k <= 0 or not query.strip():
         return None
-    
-    rag = get_rag()
+    if not vector_index.startswith(f"org_{creds.org_id}_"):
+        raise UnauthorizedAccessError("Vector index")
+
+    rag = get_rag(creds)
     rag.init_db(collection_name=vector_index)
     return rag.similarity_search(query, k=k)
+
+
+async def _prepare_chat_execution(
+    request: ChatRequest,
+    tenant: TenantContext,
+    streaming: bool,
+) -> Tuple[
+    OrgResolvedCredentials,
+    Optional[List[Document]],
+    List[Dict[str, Any]],
+    Dict[str, Any],
+]:
+    """Validate chat input, retrieve RAG context, validate LLM config, and consume quota."""
+    if not request.messages:
+        raise HTTPException(
+            status_code=400,
+            detail=ERROR_MESSAGES["EMPTY_MESSAGES"],
+        )
+
+    vector_index: Optional[str] = None
+    db = SessionLocal()
+    try:
+        if request.conversation_id:
+            conversation = ChatHistoryService.get_conversation(
+                db, request.conversation_id, org_id=tenant.org_id
+            )
+            if not conversation:
+                raise ConversationNotFoundError(
+                    str(request.conversation_id)
+                ).to_http_exception()
+            vector_index = conversation.vector_index
+
+        creds = resolve_org_credentials(db, tenant.org_id)
+    finally:
+        db.close()
+
+    if vector_index and not vector_index.startswith(f"org_{tenant.org_id}_"):
+        raise UnauthorizedAccessError("Vector index").to_http_exception()
+
+    effective_k = sanitize_k(request.k, is_sandbox=creds.is_sandbox)
+    llm_options = sanitize_llm_options(request.kwargs, is_sandbox=creds.is_sandbox)
+    last_user_msg = extract_last_user_message(request.messages)
+
+    try:
+        rag_context = await asyncio.to_thread(
+            _retrieve_context,
+            vector_index=vector_index,
+            query=last_user_msg,
+            k=effective_k,
+            creds=creds,
+        )
+    except HTTPException:
+        raise
+    except AIBackendException as e:
+        raise e.to_http_exception()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"RAG retrieval failed: {e}")
+
+    try:
+        LLMService._build_llm(
+            model_name=request.model_name,
+            streaming=streaming,
+            creds=creds,
+            **llm_options,
+        )
+    except HTTPException:
+        raise
+    except AIBackendException as e:
+        raise e.to_http_exception()
+    except ValueError as e:
+        raise InvalidInputError(str(e)).to_http_exception()
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"LLM initialization failed: {e}")
+
+    db = SessionLocal()
+    try:
+        if creds.is_sandbox:
+            consume_sandbox_quota(db, tenant.org_id, "chat")
+
+        if request.conversation_id:
+            ChatHistoryService.update_conversation(
+                db=db,
+                conversation_id=request.conversation_id,
+                conversation_in=ConversationUpdate(model_name=request.model_name),
+                org_id=tenant.org_id,
+            )
+    finally:
+        db.close()
+
+    messages_for_llm = prepare_messages_for_llm(
+        messages=request.messages,
+        include_structured_output=True,
+        include_rag_context=bool(rag_context),
+    )
+
+    return creds, rag_context, messages_for_llm, llm_options
 
 
 @router.post("/stream")
 async def stream_chat_response(
     request: ChatRequest,
-    db: Session = Depends(get_db)
+    tenant: TenantContext = Depends(get_tenant_context),
 ):
-    """
-    Stream a chat response from the LLM.
-    
-    Supports RAG context injection if conversation_id is provided.
-    Yields Server-Sent Events (SSE) with tokens and reasoning content.
-    """
-    if not request.messages:
-        raise HTTPException(
-            status_code=400,
-            detail=ERROR_MESSAGES["EMPTY_MESSAGES"]
-        )
-    
-    if request.conversation_id:
-        ChatHistoryService.update_conversation(
-            db=db,
-            conversation_id=request.conversation_id,
-            conversation_in=ConversationUpdate(model_name=request.model_name),
-        )
-
-    # Extract the last user message for RAG context retrieval
-    last_user_msg = extract_last_user_message(request.messages)
-
-    try:
-        rag_context = _retrieve_context(
-            conversation_id=request.conversation_id,
-            vector_index=None,
-            query=last_user_msg,
-            k=request.k,
-            db=db
-        )
-    except ConversationNotFoundError as e:
-        raise e.to_http_exception()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"RAG retrieval failed: {e}")
-
-    # Prepare messages with system prompts
-    messages_for_llm = prepare_messages_for_llm(
-        messages=request.messages,
-        include_structured_output=True,
-        include_rag_context=bool(rag_context),
+    """Stream a chat response from the LLM as Server-Sent Events (SSE)."""
+    creds, rag_context, messages_for_llm, llm_options = await _prepare_chat_execution(
+        request=request,
+        tenant=tenant,
+        streaming=True,
     )
 
     async def event_generator():
@@ -121,10 +184,12 @@ async def stream_chat_response(
                 messages=messages_for_llm,
                 model_name=request.model_name,
                 rag_context=rag_context,
-                **request.kwargs,
+                creds=creds,
+                **llm_options,
             ):
-                if chunk.content:
-                    yield f"data: {json.dumps({'token': chunk.content})}\n\n"
+                token_text = _extract_text_content(chunk.content)
+                if token_text:
+                    yield f"data: {json.dumps({'token': token_text})}\n\n"
 
                 reasoning = LLMService._extract_reasoning(chunk)
                 if reasoning:
@@ -132,6 +197,7 @@ async def stream_chat_response(
 
             yield "data: [DONE]\n\n"
         except Exception as e:
+            logger.exception("Chat stream error for model=%s", request.model_name)
             yield f"data: {json.dumps({'error': str(e)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
@@ -140,61 +206,28 @@ async def stream_chat_response(
 @router.post("/response", response_model=ChatResponse)
 async def get_chat_response(
     request: ChatRequest,
-    db: Session = Depends(get_db)
+    tenant: TenantContext = Depends(get_tenant_context),
 ):
-    """
-    Get a non-streaming chat response from the LLM.
-    
-    Supports RAG context injection if conversation_id is provided.
-    Returns structured response with content, model name, usage, and reasoning.
-    """
-    if not request.messages:
-        raise HTTPException(
-            status_code=400,
-            detail=ERROR_MESSAGES["EMPTY_MESSAGES"]
-        )
-    
-    if request.conversation_id:
-        ChatHistoryService.update_conversation(
-            db=db,
-            conversation_id=request.conversation_id,
-            conversation_in=ConversationUpdate(model_name=request.model_name),
-        )
-
-    # Extract the last user message for RAG context retrieval
-    last_user_msg = extract_last_user_message(request.messages)
-
-    try:
-        rag_context = _retrieve_context(
-            conversation_id=request.conversation_id,
-            vector_index=None,
-            query=last_user_msg,
-            k=request.k,
-            db=db
-        )
-    except ConversationNotFoundError as e:
-        raise e.to_http_exception()
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"RAG retrieval failed: {e}")
-
-    # Prepare messages with system prompts
-    messages_for_llm = prepare_messages_for_llm(
-        messages=request.messages,
-        include_structured_output=True,
-        include_rag_context=bool(rag_context),
+    """Get a non-streaming chat response from the LLM."""
+    creds, rag_context, messages_for_llm, llm_options = await _prepare_chat_execution(
+        request=request,
+        tenant=tenant,
+        streaming=False,
     )
-    
+
     try:
         ai_message = await LLMService.generate(
             messages=messages_for_llm,
             model_name=request.model_name,
             rag_context=rag_context,
-            **request.kwargs,
+            creds=creds,
+            **llm_options,
         )
+    except AIBackendException as e:
+        raise e.to_http_exception()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"LLM generation failed: {e}")
 
-    # Extract usage information if available
     usage = None
     if ai_message.usage_metadata:
         usage = {
@@ -204,12 +237,11 @@ async def get_chat_response(
         }
 
     return ChatResponse(
-        content=ai_message.content,
+        content=_extract_text_content(ai_message.content),
         model_name=request.model_name,
         usage=usage,
         reasoning_content=LLMService._extract_reasoning(ai_message),
     )
 
 
-# Include chat history sub‑router
 router.include_router(chat_history.router)

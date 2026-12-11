@@ -1,5 +1,7 @@
+from contextlib import asynccontextmanager
 import logging
 from logging.config import dictConfig
+from typing import AsyncIterator
 
 import sentry_sdk
 from fastapi import FastAPI
@@ -9,6 +11,7 @@ from starlette.middleware.cors import CORSMiddleware
 from app.api.main import api_router
 from app.core.config import settings
 from app.core.db import init_db
+import app.models  # noqa: F401
 
 
 # ---- Logging setup (add this block) ----
@@ -49,7 +52,8 @@ logger = logging.getLogger("app.main")
 
 
 def custom_generate_unique_id(route: APIRoute) -> str:
-    return f"{route.tags[0]}-{route.name}"
+    tag = route.tags[0] if route.tags else "default"
+    return f"{tag}-{route.name}"
 
 
 if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
@@ -57,10 +61,20 @@ if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
     logger.info("Sentry initialized", extra={"env": settings.ENVIRONMENT})
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Initialize database tables on application startup."""
+    logger.info("App startup: initializing DB")
+    init_db()
+    logger.info("App startup: DB initialized successfully")
+    yield
+
+
 app = FastAPI(
     title=settings.PROJECT_NAME,
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     generate_unique_id_function=custom_generate_unique_id,
+    lifespan=lifespan,
 )
 
 
@@ -73,16 +87,6 @@ if settings.all_cors_origins:
         allow_headers=["*"],
     )
     logger.info("CORS middleware configured", extra={"origins": settings.all_cors_origins})
-
-
-@app.on_event("startup")
-def on_startup():
-    """
-    Initialize chat history tables on startup.
-    """
-    logger.info("App startup: initializing DB")
-    init_db()
-    logger.info("App startup: DB initialized successfully")
 
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
