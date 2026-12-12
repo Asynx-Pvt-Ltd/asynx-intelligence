@@ -48,6 +48,11 @@ export default function AsynxComposer({
 		[files],
 	);
 
+	const hasErroredFile = useMemo(
+		() => files.some((f) => f.status === 'error'),
+		[files],
+	);
+
 	const handleFilesSelected = (selectedFiles: File[]) => {
 		void uploadFiles({
 			files: selectedFiles,
@@ -138,7 +143,7 @@ export default function AsynxComposer({
 								<button
 									type="submit"
 									aria-label="Send message"
-									disabled={disabled || hasUploadingFile}
+									disabled={disabled || hasUploadingFile || hasErroredFile}
 									className={cn(
 										'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
 										'transition-colors duration-150',

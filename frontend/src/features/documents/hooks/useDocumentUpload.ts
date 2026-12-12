@@ -13,6 +13,7 @@ import type {
 	ParserStrategy,
 	UploadingFile,
 } from '@/src/features/documents/types/documentTypes';
+import { QuotaExceededError } from '@/src/lib/apiError';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
 
 export interface UploadFilesOptions {
@@ -21,7 +22,7 @@ export interface UploadFilesOptions {
 	conversationId?: string | null;
 	parserStrategy?: ParserStrategy;
 	ensureConversationId?: (validFiles: File[]) => Promise<string | null>;
-	onError?: (message: string) => void;
+	onError?: (message: string, errorCode?: string) => void;
 }
 
 /**
@@ -81,7 +82,10 @@ export function useDocumentUpload() {
 				}
 			}
 
-			if (!targetConversationId) return;
+			if (!targetConversationId) {
+				onError?.('Failed to prepare conversation for upload.');
+				return;
+			}
 
 			await Promise.all(
 				validFiles.map(async (file) => {
@@ -122,12 +126,15 @@ export function useDocumentUpload() {
 							error instanceof Error
 								? error.message
 								: `Failed to index PDF. Verify the file is a valid PDF under ${MAX_PDF_LABEL} and try again.`;
+						const errorCode =
+							error instanceof QuotaExceededError ? error.code : undefined;
 						updateFile(tempId, {
 							progress: 0,
 							status: 'error',
 							error: message,
+							errorCode,
 						});
-						onError?.(message);
+						onError?.(message, errorCode);
 					}
 				}),
 			);

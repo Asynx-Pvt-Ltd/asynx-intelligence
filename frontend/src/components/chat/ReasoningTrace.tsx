@@ -62,7 +62,7 @@ export default function ReasoningTrace({
 					) : (
 						<span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 shrink-0" />
 					)}
-					<span className="truncate">{label}</span>
+					<span className="truncate tabular-nums">{label}</span>
 				</span>
 
 				<ChevronRight

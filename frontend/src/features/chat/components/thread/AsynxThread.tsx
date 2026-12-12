@@ -13,10 +13,12 @@ import AsynxComposer from './AsynxComposer';
 interface AsynxThreadProps {
 	messages: Message[];
 	isLoading: boolean;
-	streamingIndex: number | null;
+	streamingMessageId: string | null;
 	selectedModel: ChatModel;
 	onModelChange: Dispatch<SetStateAction<ChatModel>> | ((m: ChatModel) => void);
 	onStopStreaming?: () => void;
+	onEditMessage?: (messageId: string, content: string) => void;
+	onRetryMessage?: (targetAssistantId: string) => void;
 	conversationId: string;
 	disabled?: boolean;
 }
@@ -24,10 +26,12 @@ interface AsynxThreadProps {
 export default function AsynxThread({
 	messages,
 	isLoading,
-	streamingIndex,
+	streamingMessageId,
 	selectedModel,
 	onModelChange,
 	onStopStreaming,
+	onEditMessage,
+	onRetryMessage,
 	conversationId,
 	disabled = false,
 }: AsynxThreadProps) {
@@ -37,7 +41,16 @@ export default function AsynxThread({
 	const [showScrollBtn, setShowScrollBtn] = useState(false);
 
 	const lastMessage = messages[messages.length - 1];
-	const streamTick = `${messages.length}-${lastMessage?.content?.length ?? 0}-${lastMessage?.reasoning_content?.length ?? 0}`;
+	const streamTick = `${messages.length}-${lastMessage?.content?.length ?? 0}-${lastMessage?.reasoning_content?.length ?? 0}-${lastMessage?.error ?? ''}`;
+	const canMutate = !isLoading && !disabled;
+
+	let latestAssistantIndex = -1;
+	for (let i = messages.length - 1; i >= 0; i -= 1) {
+		if (messages[i]?.role === 'assistant') {
+			latestAssistantIndex = i;
+			break;
+		}
+	}
 
 	useEffect(() => {
 		isNearBottomRef.current = true;
@@ -56,7 +69,8 @@ export default function AsynxThread({
 		const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
 		const nearBottom = distanceFromBottom < 120;
 		isNearBottomRef.current = nearBottom;
-		setShowScrollBtn(!nearBottom && messages.length > 0);
+		const nextShow = !nearBottom && messages.length > 0;
+		setShowScrollBtn((prev) => (prev === nextShow ? prev : nextShow));
 	};
 
 	const scrollToBottom = () => {
@@ -80,28 +94,42 @@ export default function AsynxThread({
 						if (msg.role === 'user') {
 							return (
 								<UserMessage
-									key={msg.id || `user-${idx}`}
+									key={msg.clientKey ?? (msg.id || `user-${idx}`)}
 									content={msg.content ?? ''}
 									attachedFiles={msg.attached_files}
+									canEdit={canMutate && Boolean(onEditMessage)}
+									onEdit={
+										onEditMessage
+											? (nextContent) => onEditMessage(msg.id, nextContent)
+											: undefined
+									}
 								/>
 							);
 						}
 
-						const isStreaming =
-							streamingIndex === idx ||
-							(isLoading &&
+						const isStreaming = streamingMessageId
+							? msg.id === streamingMessageId
+							: isLoading &&
 								idx === messages.length - 1 &&
-								msg.role === 'assistant');
+								msg.role === 'assistant';
 
 						return (
 							<AssistantMessage
-								key={msg.id || `assistant-${idx}`}
+								key={msg.clientKey ?? (msg.id || `assistant-${idx}`)}
 								content={msg.content ?? ''}
 								reasoningContent={msg.reasoning_content}
 								reasoningDurationMs={msg.reasoning_duration_ms}
 								modelName={msg.model_name}
+								activeModel={selectedModel}
 								usage={msg.usage}
+								error={msg.error}
+								errorCode={msg.errorCode}
 								isStreaming={isStreaming}
+								isLatestAssistant={idx === latestAssistantIndex}
+								onRetry={
+									onRetryMessage ? () => onRetryMessage(msg.id) : undefined
+								}
+								canRetry={canMutate}
 							/>
 						);
 					})}

@@ -4,6 +4,80 @@ import type {
 	StreamResult,
 	StreamTokenChunk,
 } from '@/src/features/chat/types/chatTypes';
+import {
+	QuotaExceededError,
+	extractErrorMessageAndCode,
+	toApiError,
+} from '@/src/lib/apiError';
+
+export { QuotaExceededError } from '@/src/lib/apiError';
+
+const DEFAULT_STREAM_ERROR =
+	'The model provider did not return a complete response.';
+const SANDBOX_FALLBACK_ERROR =
+	'Managed evaluation sandbox limit reached. Switch models (e.g., Claude Sonnet 4.5) or configure your organization API keys in Settings.';
+
+function parseRawPayload(raw: unknown): unknown {
+	if (typeof raw !== 'string') return raw;
+	const trimmed = raw.trim();
+	if (!trimmed) return '';
+	try {
+		return JSON.parse(trimmed) as unknown;
+	} catch {
+		return trimmed;
+	}
+}
+
+function buildHttpStreamError(
+	rawText: string,
+	status: number,
+	retryAfterHeader: string | null,
+): Error {
+	const payload = parseRawPayload(rawText);
+	const apiErr = toApiError(
+		status,
+		payload,
+		DEFAULT_STREAM_ERROR,
+		retryAfterHeader,
+	);
+
+	if (
+		apiErr instanceof QuotaExceededError &&
+		apiErr.code?.startsWith('SANDBOX_') &&
+		!apiErr.message.trim()
+	) {
+		return new QuotaExceededError(SANDBOX_FALLBACK_ERROR, {
+			status: apiErr.status,
+			code: apiErr.code,
+			limit: apiErr.limit,
+			retryAfter: apiErr.retryAfter,
+		});
+	}
+
+	return apiErr;
+}
+
+function buildSseFrameError(rawError: unknown): Error {
+	const payload = parseRawPayload(rawError);
+	const { message, code, limit, retryAfter } = extractErrorMessageAndCode(
+		payload,
+		DEFAULT_STREAM_ERROR,
+	);
+
+	if (code && (code.startsWith('SANDBOX_') || code.startsWith('QUOTA_'))) {
+		const fallback = code.startsWith('SANDBOX_')
+			? SANDBOX_FALLBACK_ERROR
+			: 'Organization quota limit reached.';
+		return new QuotaExceededError(message || fallback, {
+			status: 429,
+			code,
+			limit,
+			retryAfter,
+		});
+	}
+
+	return new Error(message || DEFAULT_STREAM_ERROR);
+}
 
 /**
  * Streams an SSE chat completion response, invoking `onChunk` for incremental
@@ -27,8 +101,12 @@ export async function streamChatResponse(
 	);
 
 	if (!response.ok) {
-		const errorText = await response.text();
-		throw new Error(errorText || 'Failed to stream chat response');
+		const errorText = await response.text().catch(() => '');
+		throw buildHttpStreamError(
+			errorText,
+			response.status,
+			response.headers.get('retry-after'),
+		);
 	}
 
 	if (!response.body) {
@@ -49,11 +127,11 @@ export async function streamChatResponse(
 
 			buffer += decoder.decode(value, { stream: true });
 
-			const events = buffer.split('\n\n');
+			const events = buffer.split(/\r?\n\r?\n/);
 			buffer = events.pop() ?? '';
 
 			for (const event of events) {
-				const lines = event.split('\n');
+				const lines = event.split(/\r?\n/);
 
 				for (const line of lines) {
 					const trimmed = line.trim();
@@ -66,8 +144,18 @@ export async function streamChatResponse(
 						return { fullContent, fullReasoning, aborted: false };
 					}
 
-					const parsed = JSON.parse(data) as StreamTokenChunk;
+					let parsed: StreamTokenChunk;
+					try {
+						parsed = JSON.parse(data) as StreamTokenChunk;
+					} catch {
+						throw new Error(
+							'Received malformed response chunk from the model stream.',
+						);
+					}
 
+					if (parsed.error) {
+						throw buildSseFrameError(parsed.error);
+					}
 					if (parsed.token) {
 						fullContent += parsed.token;
 						onChunk?.({ token: parsed.token });

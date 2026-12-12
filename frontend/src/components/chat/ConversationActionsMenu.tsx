@@ -31,6 +31,7 @@ import {
 	updateConversation,
 	deleteConversation,
 } from '@/src/features/chat/lib/chatHistory';
+import { deleteThreadStream } from '@/src/features/chat/lib/threadStreamManager';
 import { useRouter } from 'next/navigation';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { cn } from '@/src/lib/utils';
@@ -103,12 +104,13 @@ export default function ConversationActionsMenu({
 
 		try {
 			await deleteConversation(conversationId);
+			deleteThreadStream(conversationId);
 			onDeleted?.();
 			setIsDeleteDialogOpen(false);
 			bumpConversationsDirty();
 
 			if (window.location.pathname.includes(conversationId)) {
-				router.push('/');
+				router.push('/workspace');
 			}
 		} catch (err) {
 			setError(

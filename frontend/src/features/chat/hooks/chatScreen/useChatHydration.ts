@@ -1,46 +1,91 @@
-import { useEffect, useState } from 'react';
-import { useChatStore } from '@/src/stores/chat/chatStore';
-import { getConversation, mapHistoryToUiMessages } from '../../lib/chatHistory';
-import type { Message } from '../../types/chatTypes';
+import { useAuth } from '@clerk/nextjs';
+import { useCallback, useEffect, useState } from 'react';
+import {
+	getConversation,
+	mapHistoryToUiMessages,
+} from '@/src/features/chat/lib/chatHistory';
+import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 
 interface UseChatHydrationProps {
 	chatId: string;
-	setMessages: (messages: Message[]) => void;
 }
 
 /**
- * Hydrates persisted messages and vector index metadata whenever `chatId` changes.
- * Skips the blocking skeleton round-trip when arriving directly from StarterChatInput.
+ * Hydrates persisted messages and vector index metadata for `chatId` when not
+ * already cached or actively streaming in `useChatThreadStore`.
  */
-export const useChatHydration = ({
-	chatId,
-	setMessages,
-}: UseChatHydrationProps) => {
-	const [isHydrating, setIsHydrating] = useState(
-		() => !useChatStore.getState().pendingPrompt,
+export const useChatHydration = ({ chatId }: UseChatHydrationProps) => {
+	const { isLoaded, isSignedIn, orgId } = useAuth();
+	const hasHydrated = useChatThreadStore(
+		(state) => state.threads[chatId]?.hasHydrated ?? false,
 	);
-	const [vectorIndex, setVectorIndex] = useState<string | undefined>();
+	const isStreaming = useChatThreadStore(
+		(state) => state.threads[chatId]?.status === 'streaming',
+	);
+	const hasMessages = useChatThreadStore(
+		(state) => (state.threads[chatId]?.messages.length ?? 0) > 0,
+	);
+	const vectorIndex = useChatThreadStore(
+		(state) => state.threads[chatId]?.vectorIndex,
+	);
+
+	const shouldSkipFetch = hasHydrated || isStreaming || hasMessages;
+	const [isFetching, setIsFetching] = useState(() => !shouldSkipFetch);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [retryCount, setRetryCount] = useState(0);
+
+	const retryHydration = useCallback(() => {
+		setLoadError(null);
+		setRetryCount((prev) => prev + 1);
+	}, []);
 
 	useEffect(() => {
-		if (useChatStore.getState().pendingPrompt) {
-			setIsHydrating(false);
+		setLoadError(null);
+	}, [chatId, orgId]);
+
+	useEffect(() => {
+		if (!isLoaded || !isSignedIn || !orgId) {
+			return;
+		}
+
+		const snapshot = useChatThreadStore.getState().threads[chatId];
+		if (
+			snapshot?.hasHydrated ||
+			snapshot?.status === 'streaming' ||
+			(snapshot?.messages.length ?? 0) > 0
+		) {
+			setIsFetching(false);
+			setLoadError(null);
 			return;
 		}
 
 		let cancelled = false;
-		setIsHydrating(true);
+		setIsFetching(true);
+		setLoadError(null);
 
 		const hydrate = async () => {
 			try {
 				const convo = await getConversation(chatId);
 				if (!cancelled) {
-					setMessages(mapHistoryToUiMessages(convo.messages ?? []));
-					setVectorIndex(convo.vector_index || undefined);
+					useChatThreadStore
+						.getState()
+						.hydrateThread(
+							chatId,
+							mapHistoryToUiMessages(convo.messages ?? []),
+							convo.vector_index || undefined,
+						);
+					setLoadError(null);
 				}
-			} catch {
-				if (!cancelled) setMessages([]);
+			} catch (err) {
+				if (!cancelled) {
+					setLoadError(
+						err instanceof Error && err.message.trim()
+							? err.message.trim()
+							: 'Unable to load this conversation.',
+					);
+				}
 			} finally {
-				if (!cancelled) setIsHydrating(false);
+				if (!cancelled) setIsFetching(false);
 			}
 		};
 
@@ -49,10 +94,12 @@ export const useChatHydration = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [chatId, setMessages]);
+	}, [chatId, isLoaded, isSignedIn, orgId, retryCount]);
 
 	return {
-		isHydrating,
+		isHydrating: !shouldSkipFetch && (isFetching || !isLoaded),
 		vectorIndex,
+		loadError,
+		retryHydration,
 	};
 };

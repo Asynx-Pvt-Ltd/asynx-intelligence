@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { useExternalStoreRuntime } from '@assistant-ui/react';
 import type {
 	AppendMessage,
@@ -8,18 +8,19 @@ import type {
 	ThreadMessageLike,
 } from '@assistant-ui/react';
 import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
-import type { ChatModel } from '../../types/chatModels';
-import type { ChatSubmitPayload, Message } from '../../types/chatTypes';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
+import type { ChatSubmitPayload, Message } from '@/src/features/chat/types/chatTypes';
 
 interface UseAsynxRuntimeProps {
-	messages: Message[];
-	setMessages: React.Dispatch<React.SetStateAction<Message[]>>;
 	isLoading: boolean;
 	sendMessage: (payload: ChatSubmitPayload) => Promise<void>;
 	stopStreaming: () => void;
 	selectedModel: ChatModel;
 	files: UploadingFile[];
 }
+
+const EMPTY_ADAPTER_MESSAGES: Message[] = [];
+const NOOP_SET_MESSAGES = () => undefined;
 
 function convertMessage(msg: Message, idx: number): ThreadMessageLike {
 	return {
@@ -30,21 +31,34 @@ function convertMessage(msg: Message, idx: number): ThreadMessageLike {
 }
 
 /**
- * Adapts the chat message store and streaming controls into an `@assistant-ui/react` external runtime.
+ * Adapts composer controls (`onNew`, `onCancel`, `isRunning`) into an `@assistant-ui/react`
+ * external runtime without re-syncing `messages` on every streamed token (which is rendered
+ * directly from `useChatThreadStore` and otherwise causes nested update loops under fast streams).
  */
 export function useAsynxRuntime({
-	messages,
-	setMessages,
 	isLoading,
 	sendMessage,
 	stopStreaming,
 	selectedModel,
 	files,
 }: UseAsynxRuntimeProps) {
+	const latestContextRef = useRef({
+		sendMessage,
+		stopStreaming,
+		selectedModel,
+		files,
+	});
+	latestContextRef.current = {
+		sendMessage,
+		stopStreaming,
+		selectedModel,
+		files,
+	};
+
 	const adapter = useMemo<ExternalStoreAdapter<Message>>(
 		() => ({
-			messages,
-			setMessages: (msgs) => setMessages([...(msgs as Message[])]),
+			messages: EMPTY_ADAPTER_MESSAGES,
+			setMessages: NOOP_SET_MESSAGES,
 			isRunning: isLoading,
 			convertMessage,
 			onNew: async (appendMsg: AppendMessage) => {
@@ -56,21 +70,18 @@ export function useAsynxRuntime({
 					.map((p) => p.text)
 					.join('\n');
 
-				await sendMessage({ prompt: text, files, model: selectedModel });
+				const {
+					sendMessage: send,
+					files: currentFiles,
+					selectedModel: currentModel,
+				} = latestContextRef.current;
+				await send({ prompt: text, files: currentFiles, model: currentModel });
 			},
 			onCancel: async () => {
-				stopStreaming();
+				latestContextRef.current.stopStreaming();
 			},
 		}),
-		[
-			messages,
-			setMessages,
-			isLoading,
-			sendMessage,
-			files,
-			selectedModel,
-			stopStreaming,
-		],
+		[isLoading],
 	);
 
 	return useExternalStoreRuntime(adapter);

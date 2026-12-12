@@ -1,4 +1,5 @@
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
+import { toApiError } from '@/src/lib/apiError';
 import type {
 	RagDeletePayload,
 	RagDeleteResponse,
@@ -8,6 +9,27 @@ import type {
 } from '../types/documentTypes';
 
 const NEXT_URL = API_ENDPOINTS.NEXT_URL;
+
+function parsePayloadText(rawText: string): unknown {
+	const trimmed = rawText.trim();
+	if (!trimmed) return null;
+	try {
+		return JSON.parse(trimmed) as unknown;
+	} catch {
+		return trimmed;
+	}
+}
+
+async function parseErrorResponse(res: Response, fallback: string): Promise<Error> {
+	const rawText = await res.text().catch(() => '');
+	const payload = parsePayloadText(rawText);
+	return toApiError(
+		res.status,
+		payload,
+		fallback,
+		res.headers.get('retry-after'),
+	);
+}
 
 /** Uploads a PDF document to the RAG indexing endpoint using Fetch. */
 export async function uploadRagDocument({
@@ -32,13 +54,11 @@ export async function uploadRagDocument({
 		body: formData,
 	});
 
-	const data = await res.json();
-
 	if (!res.ok) {
-		throw new Error(data?.error || 'Failed to upload document');
+		throw await parseErrorResponse(res, 'Failed to upload document');
 	}
 
-	return data;
+	return (await res.json()) as RagUploadResponse;
 }
 
 /** Uploads a PDF document to the RAG indexing endpoint with XHR upload progress callbacks. */
@@ -73,20 +93,27 @@ export function uploadRagDocumentWithProgress({
 		});
 
 		xhr.onload = () => {
-			try {
-				const data = JSON.parse(xhr.responseText) as RagUploadResponse & {
-					error?: string;
-				};
+			const isOk = xhr.status >= 200 && xhr.status < 300;
+			const payload = parsePayloadText(xhr.responseText);
 
-				if (xhr.status >= 200 && xhr.status < 300) {
-					resolve(data);
-					return;
-				}
-
-				reject(new Error(data?.error || 'Failed to upload document'));
-			} catch {
-				reject(new Error('Invalid upload response'));
+			if (!isOk) {
+				reject(
+					toApiError(
+						xhr.status,
+						payload,
+						'Failed to upload document',
+						xhr.getResponseHeader('retry-after'),
+					),
+				);
+				return;
 			}
+
+			if (payload === null || typeof payload === 'string') {
+				reject(new Error('Invalid upload response'));
+				return;
+			}
+
+			resolve(payload as RagUploadResponse);
 		};
 
 		xhr.onerror = () => {
@@ -115,11 +142,9 @@ export async function deleteRagDocuments(
 		body: JSON.stringify(payload),
 	});
 
-	const data = await res.json();
-
 	if (!res.ok) {
-		throw new Error(data?.error || 'Failed to delete documents');
+		throw await parseErrorResponse(res, 'Failed to delete documents');
 	}
 
-	return data;
+	return (await res.json()) as RagDeleteResponse;
 }

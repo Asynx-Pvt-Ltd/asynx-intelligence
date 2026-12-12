@@ -5,12 +5,14 @@ import {
 	createConversation,
 	updateConversation,
 } from '@/src/features/chat/lib/chatHistory';
+import { startThreadStream } from '@/src/features/chat/lib/threadStreamManager';
 import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
 import { MAX_PDF_LABEL } from '@/src/features/documents/lib/documentUtils';
 import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
+import { useAuth } from '@clerk/nextjs';
 import {
 	Briefcase,
 	FileCheck2,
@@ -18,7 +20,7 @@ import {
 	Layers,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChatSubmitPayload } from '@/src/features/chat/types/chatTypes';
 import ChatInput, { type ChatInputPromptSeed } from './chatInput';
 
@@ -61,8 +63,10 @@ const SUGGESTED_PROMPTS = [
 
 const StarterChatInput = () => {
 	const router = useRouter();
+	const { orgId } = useAuth();
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [submitError, setSubmitError] = useState<string | null>(null);
+	const draftConversationPromiseRef = useRef<Promise<string> | null>(null);
 	const [promptSeed, setPromptSeed] = useState<ChatInputPromptSeed>({
 		text: '',
 		version: 0,
@@ -74,22 +78,37 @@ const StarterChatInput = () => {
 	const { uploadFiles } = useDocumentUpload();
 
 	const reconcileScope = useUploadStore((s) => s.reconcileScope);
-	const setPendingPrompt = useChatStore((state) => state.setPendingPrompt);
+	const clearScope = useUploadStore((s) => s.clearScope);
 	const bumpConversationsDirty = useChatStore(
 		(state) => state.bumpConversationsDirty,
 	);
 
+	useEffect(() => {
+		draftConversationPromiseRef.current = null;
+		clearScope(STARTER_SCOPE);
+		setSubmitError(null);
+	}, [orgId, clearScope]);
+
 	const handleFilesSelected = (selectedFiles: File[]) => {
+		setSubmitError(null);
 		void uploadFiles({
 			files: selectedFiles,
 			scopeKey: STARTER_SCOPE,
 			parserStrategy: 'speed',
+			onError: (msg) => setSubmitError(msg),
 			ensureConversationId: async () => {
-				const conversation = await createConversation({
-					title: 'Draft conversation',
-					is_draft: true,
-				});
-				return conversation.id;
+				if (!draftConversationPromiseRef.current) {
+					draftConversationPromiseRef.current = createConversation({
+						title: 'Draft conversation',
+						is_draft: true,
+					}).then((conversation) => conversation.id);
+				}
+				try {
+					return await draftConversationPromiseRef.current;
+				} catch (err) {
+					draftConversationPromiseRef.current = null;
+					throw err;
+				}
 			},
 		});
 	};
@@ -121,8 +140,14 @@ const StarterChatInput = () => {
 				conversationId = conversation.id;
 			}
 
+			draftConversationPromiseRef.current = null;
 			bumpConversationsDirty();
-			setPendingPrompt(prompt);
+			void startThreadStream({
+				chatId: conversationId,
+				prompt,
+				files: useUploadStore.getState().files,
+				model: selectedModel,
+			});
 			router.push(`/chat/${conversationId}?model=${selectedModel}`);
 		} catch (err) {
 			setSubmitError(

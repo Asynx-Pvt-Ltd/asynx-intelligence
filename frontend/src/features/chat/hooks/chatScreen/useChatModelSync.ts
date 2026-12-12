@@ -9,17 +9,19 @@ const MODEL_QUERY_KEY = 'model';
 
 const getModelFromParams = (
 	params: ReadonlyURLSearchParams,
-	fallback: ChatModel,
+	fallback?: ChatModel,
 ): ChatModel => {
 	const value = params.get(MODEL_QUERY_KEY);
 	if (isValidChatModelId(value)) {
 		return value;
 	}
-	return isValidChatModelId(fallback) ? fallback : DEFAULT_CHAT_MODEL;
+	return fallback && isValidChatModelId(fallback)
+		? fallback
+		: DEFAULT_CHAT_MODEL;
 };
 
 interface UseChatModelSyncProps {
-	model: ChatModel;
+	model?: ChatModel;
 }
 
 /**

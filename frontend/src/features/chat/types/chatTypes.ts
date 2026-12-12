@@ -14,6 +14,7 @@ export interface MessageUsage {
 
 export interface Message {
 	id: string;
+	clientKey?: string;
 	role: MessageRole;
 	content: string;
 	attached_files?: AttachedFile[];
@@ -21,6 +22,8 @@ export interface Message {
 	reasoning_duration_ms?: number;
 	model_name?: string;
 	usage?: MessageUsage;
+	error?: string;
+	errorCode?: string;
 }
 
 export interface ChatRequest {
@@ -45,9 +48,17 @@ export interface ChatSubmitPayload {
 	model: ChatModel;
 }
 
+export interface StreamErrorPayload {
+	code?: string;
+	message?: string;
+	limit?: number;
+	retry_after?: number;
+}
+
 export interface StreamTokenChunk {
-	token: string;
-	reasoning: string;
+	token?: string;
+	reasoning?: string;
+	error?: string | StreamErrorPayload;
 }
 
 export interface StreamResult {

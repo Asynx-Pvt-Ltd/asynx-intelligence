@@ -11,6 +11,7 @@ export interface UploadingFile {
 	fileName: string;
 	scopeKey?: string;
 	error?: string;
+	errorCode?: string;
 	vectorIndex?: string;
 	documentIds?: string[];
 	conversationId?: string;

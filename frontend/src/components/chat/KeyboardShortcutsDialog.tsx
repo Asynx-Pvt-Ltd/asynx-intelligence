@@ -83,7 +83,7 @@ export default function KeyboardShortcutsDialog({
 
 				<div className="px-5 py-3 border-t border-border bg-muted/25">
 					<p className="text-[11px] text-muted-foreground text-center">
-						Asynx Intelligence ·{' '}
+						Keystone by Asynx ·{' '}
 						<a
 							href="https://asynx.in"
 							target="_blank"

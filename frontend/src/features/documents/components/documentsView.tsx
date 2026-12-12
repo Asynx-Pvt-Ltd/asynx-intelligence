@@ -15,6 +15,9 @@ import {
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useRef, useState, type DragEvent } from 'react';
+import QuotaBanner, {
+	isQuotaErrorCode,
+} from '@/src/features/chat/components/thread/QuotaBanner';
 import {
 	createConversation,
 	updateConversation,
@@ -40,6 +43,7 @@ export default function DocumentsView() {
 	const [isDragging, setIsDragging] = useState(false);
 	const [isStartingChat, setIsStartingChat] = useState<string | null>(null);
 	const [parserStrategy, setParserStrategy] = useState<ParserStrategy>('speed');
+	const [uploadError, setUploadError] = useState<string | null>(null);
 
 	const allFiles = useUploadStore((s) => s.files);
 	const updateFile = useUploadStore((s) => s.updateFile);
@@ -52,11 +56,24 @@ export default function DocumentsView() {
 		[allFiles],
 	);
 
+	const quotaErrorFile = useMemo(
+		() =>
+			sessionFiles.find(
+				(f) =>
+					f.status === 'error' &&
+					Boolean(f.error) &&
+					isQuotaErrorCode(f.errorCode),
+			),
+		[sessionFiles],
+	);
+
 	const handleUploadFiles = (fileList: FileList | File[]) => {
+		setUploadError(null);
 		void uploadFiles({
 			files: fileList,
 			scopeKey: DOCUMENTS_SCOPE,
 			parserStrategy,
+			onError: (msg) => setUploadError(msg),
 			ensureConversationId: async (validFiles) => {
 				const conversation = await createConversation({
 					title:
@@ -227,6 +244,19 @@ export default function DocumentsView() {
 						</p>
 					</div>
 				</div>
+
+				{/* Quota & pre-upload error banners */}
+				{quotaErrorFile?.error && (
+					<QuotaBanner message={quotaErrorFile.error} />
+				)}
+				{uploadError && !quotaErrorFile && (
+					<div
+						role="alert"
+						className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[12.5px] text-destructive"
+					>
+						{uploadError}
+					</div>
+				)}
 
 				{/* File list */}
 				{sessionFiles.length > 0 && (

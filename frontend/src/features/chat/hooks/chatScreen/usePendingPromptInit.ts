@@ -1,54 +1,43 @@
 import { useEffect } from 'react';
+import { startThreadStream } from '@/src/features/chat/lib/threadStreamManager';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import { selectScopedFiles } from '@/src/features/documents/lib/documentUtils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
-import type { ChatSubmitPayload } from '../../types/chatTypes';
-import type { ChatModel } from '../../types/chatModels';
 
 interface UsePendingPromptInitProps {
 	chatId: string;
 	isHydrating: boolean;
 	selectedModel: ChatModel;
-	sendMessage: (payload: ChatSubmitPayload) => Promise<void>;
-	initializedRef: React.MutableRefObject<boolean>;
 }
 
 /**
- * Dispatches any queued starter prompt once the target conversation finishes hydrating.
+ * Fallback dispatcher for any legacy `pendingPrompt` queued in `useChatStore`.
+ * Delegates to the idempotent `startThreadStream` manager so StrictMode remounts
+ * cannot cancel or double-fire the stream.
  */
 export const usePendingPromptInit = ({
 	chatId,
 	isHydrating,
 	selectedModel,
-	sendMessage,
-	initializedRef,
 }: UsePendingPromptInitProps) => {
 	const pendingPrompt = useChatStore((state) => state.pendingPrompt);
 	const clearPendingPrompt = useChatStore((state) => state.clearPendingPrompt);
-	const allFiles = useUploadStore((s) => s.files);
 
 	useEffect(() => {
-		if (initializedRef.current) return;
 		if (!pendingPrompt || isHydrating) return;
 
-		initializedRef.current = true;
 		clearPendingPrompt();
+		const scopedFiles = selectScopedFiles(
+			useUploadStore.getState().files,
+			chatId,
+		);
 
-		const scopedFiles = selectScopedFiles(allFiles, chatId);
-
-		void sendMessage({
+		void startThreadStream({
+			chatId,
 			prompt: pendingPrompt,
 			files: scopedFiles,
 			model: selectedModel,
 		});
-	}, [
-		chatId,
-		pendingPrompt,
-		isHydrating,
-		clearPendingPrompt,
-		allFiles,
-		selectedModel,
-		sendMessage,
-		initializedRef,
-	]);
+	}, [chatId, pendingPrompt, isHydrating, clearPendingPrompt, selectedModel]);
 };

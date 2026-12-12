@@ -1,23 +1,34 @@
 'use client';
 
-import { Copy, Check } from 'lucide-react';
+import { Check, Copy, RotateCcw } from 'lucide-react';
+import MarkdownRenderer from '@/src/components/chat/MarkdownRenderer';
+import ReasoningTrace from '@/src/components/chat/ReasoningTrace';
+import ThinkingIndicator from '@/src/components/chat/ThinkingIndicator';
+import Logo from '@/src/components/ui/logo';
+import QuotaBanner, { isQuotaErrorCode } from './QuotaBanner';
+import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
+import type { ChatModel } from '@/src/features/chat/types/chatModels';
+import type { MessageUsage } from '@/src/features/chat/types/chatTypes';
 import { useCopyToClipboard } from '@/src/hooks/useCopyToClipboard';
 import { cn } from '@/src/lib/utils';
-import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
-import Logo from '@/src/components/ui/logo';
-import MarkdownRenderer from '@/src/components/chat/MarkdownRenderer';
-import ThinkingIndicator from '@/src/components/chat/ThinkingIndicator';
-import ReasoningTrace from '@/src/components/chat/ReasoningTrace';
-import type { MessageUsage } from '@/src/features/chat/types/chatTypes';
 
 interface AssistantMessageProps {
 	content: string;
 	reasoningContent?: string;
 	reasoningDurationMs?: number;
 	modelName?: string;
+	activeModel?: ChatModel;
 	usage?: MessageUsage;
+	error?: string;
+	errorCode?: string;
 	isStreaming?: boolean;
+	isLatestAssistant?: boolean;
+	onRetry?: () => void;
+	canRetry?: boolean;
 }
+
+const FALLBACK_ERROR_DETAIL =
+	'The model provider did not return a complete response. Check your connection or switch models and try again.';
 
 function CopyButton({ text }: { text: string }) {
 	const { copied, copy } = useCopyToClipboard(1500);
@@ -53,13 +64,35 @@ export default function AssistantMessage({
 	reasoningContent,
 	reasoningDurationMs,
 	modelName,
+	activeModel,
 	usage,
+	error,
+	errorCode,
 	isStreaming = false,
+	isLatestAssistant = false,
+	onRetry,
+	canRetry = true,
 }: AssistantMessageProps) {
 	const showContent = content.trim().length > 0;
-	const hasReasoning = Boolean(reasoningContent && reasoningContent.trim().length > 0);
+	const hasReasoning = Boolean(
+		reasoningContent && reasoningContent.trim().length > 0,
+	);
+	const hasPartialOutput = showContent || hasReasoning;
 	const isStreamingReasoning = isStreaming && hasReasoning && !showContent;
 	const modelLabel = modelName ? getChatModelMeta(modelName).label : null;
+	const activeModelMeta = activeModel ? getChatModelMeta(activeModel) : null;
+	const isModelChanged = Boolean(
+		activeModel && modelName && activeModel !== modelName,
+	);
+	const retryLabel =
+		isModelChanged && activeModelMeta
+			? `Retry with ${activeModelMeta.label}`
+			: 'Retry';
+
+	const showError = Boolean(error && !isStreaming);
+	const errorDetail = error?.trim() || FALLBACK_ERROR_DETAIL;
+	const isQuotaError = isQuotaErrorCode(errorCode);
+	const hasProvenance = Boolean(modelLabel || usage?.total_tokens);
 
 	return (
 		<div className="flex gap-3.5 py-4 group/msg animate-fade-up">
@@ -84,26 +117,96 @@ export default function AssistantMessage({
 					isStreaming && !hasReasoning && <ThinkingIndicator />
 				)}
 
-				{!isStreaming && showContent && (
+				{showError &&
+					(isQuotaError ? (
+						<QuotaBanner
+							message={errorDetail}
+							onRetry={onRetry}
+							canRetry={canRetry}
+							retryLabel={retryLabel}
+						/>
+					) : (
+						<div
+							role="alert"
+							className="rounded-xl border border-destructive/25 bg-destructive/[0.04] px-3.5 py-3"
+						>
+							<div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+								<div className="min-w-0 space-y-0.5">
+									<p className="text-[13px] font-medium text-foreground">
+										{hasPartialOutput
+											? 'Response interrupted'
+											: 'Unable to complete response'}
+									</p>
+									<p className="text-[12.5px] leading-relaxed text-muted-foreground">
+										{errorDetail}
+									</p>
+								</div>
+
+								{onRetry && (
+									<button
+										type="button"
+										onClick={onRetry}
+										disabled={!canRetry}
+										className={cn(
+											'inline-flex h-7 shrink-0 items-center gap-1.5 self-start rounded-md px-2.5 cursor-pointer',
+											'border border-border bg-card text-[12px] font-medium text-foreground shadow-xs',
+											'hover:bg-muted transition-colors duration-150',
+											'disabled:cursor-not-allowed disabled:opacity-50',
+										)}
+									>
+										<RotateCcw className="h-3.5 w-3.5" />
+										<span>{retryLabel}</span>
+									</button>
+								)}
+							</div>
+						</div>
+					))}
+
+				{!isStreaming && (showContent || (hasReasoning && !showError)) && (
 					<div
 						className={cn(
-							'flex flex-wrap items-center gap-2 -ml-1.5 pt-0.5',
-							'opacity-80 sm:opacity-0 sm:group-hover/msg:opacity-100 transition-opacity duration-150',
+							'flex flex-wrap items-center gap-1.5 -ml-1.5 pt-0.5 transition-opacity duration-150',
+							isLatestAssistant
+								? 'opacity-75 group-hover/msg:opacity-100 group-focus-within/msg:opacity-100'
+								: 'opacity-80 sm:opacity-0 sm:group-hover/msg:opacity-100 sm:group-focus-within/msg:opacity-100',
 						)}
 					>
-						<CopyButton text={content} />
+						{showContent && <CopyButton text={content} />}
 
-						{modelLabel && (
-							<span className="font-mono text-[11px] text-muted-foreground/70">
-								{modelLabel}
-							</span>
+						{onRetry && (
+							<button
+								type="button"
+								onClick={onRetry}
+								disabled={!canRetry}
+								aria-label={retryLabel}
+								className={cn(
+									'inline-flex h-7 items-center gap-1.5 rounded-md px-2 cursor-pointer',
+									'text-[11.5px] text-muted-foreground transition-colors duration-150',
+									'hover:bg-muted hover:text-foreground',
+									'disabled:cursor-not-allowed disabled:opacity-45',
+								)}
+							>
+								<RotateCcw className="h-3.5 w-3.5" />
+								<span>{retryLabel}</span>
+							</button>
 						)}
 
-						{usage?.total_tokens ? (
-							<span className="font-mono text-[11px] text-muted-foreground/60">
-								· {usage.total_tokens.toLocaleString()} tokens
-							</span>
-						) : null}
+						{hasProvenance && (
+							<>
+								<span
+									className="mx-0.5 h-3 w-px bg-border"
+									aria-hidden="true"
+								/>
+								<span className="inline-flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-muted-foreground/75">
+									{modelLabel && <span>{modelLabel}</span>}
+									{usage?.total_tokens ? (
+										<span className="text-muted-foreground/60">
+											· {usage.total_tokens.toLocaleString()} tokens
+										</span>
+									) : null}
+								</span>
+							</>
+						)}
 					</div>
 				)}
 			</div>
