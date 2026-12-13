@@ -1,5 +1,13 @@
-import { Home } from '@/src/features/home/components/home';
+import { auth } from '@clerk/nextjs/server';
+import { redirect } from 'next/navigation';
+import LandingPage from '@/src/features/landing/components/LandingPage';
 
-export default function Page() {
-	return <Home />;
+export default async function RootPage() {
+	const { userId } = await auth();
+
+	if (userId) {
+		redirect('/workspace');
+	}
+
+	return <LandingPage />;
 }

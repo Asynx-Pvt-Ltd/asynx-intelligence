@@ -36,7 +36,11 @@ const clerkAppearance = {
 export default function Page() {
 	return (
 		<AuthWrapper>
-			<SignIn path="/sign-in" appearance={clerkAppearance} />
+			<SignIn
+				path="/sign-in"
+				fallbackRedirectUrl="/workspace"
+				appearance={clerkAppearance}
+			/>
 		</AuthWrapper>
 	);
 }

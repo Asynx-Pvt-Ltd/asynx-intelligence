@@ -1,5 +1,13 @@
 import Logo from '@/src/components/ui/logo';
-import { ArrowUpRight, Cpu, Eye, FileSearch, ShieldCheck } from 'lucide-react';
+import {
+	ArrowLeft,
+	ArrowUpRight,
+	Cpu,
+	Eye,
+	FileSearch,
+	ShieldCheck,
+} from 'lucide-react';
+import Link from 'next/link';
 import React from 'react';
 
 const PILLARS = [
@@ -51,7 +59,7 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 						</div>
 						<div className="flex items-baseline gap-2">
 							<span className="text-[14px] font-semibold tracking-tight text-white">
-								Asynx Intelligence
+								Keystone
 							</span>
 							<span className="text-[12px] text-[#949BA8]">
 								by Asynx Engineering
@@ -97,7 +105,7 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 								<span className="h-1.5 w-1.5 rounded-full bg-[#4F83FF]" />
 								Live Pipeline · SSE Stream
 							</span>
-							<span className="font-mono text-[10.5px] text-[#6B7280]">
+							<span className="font-mono text-[10.5px] text-[#8E96A4]">
 								requireTenantAuth()
 							</span>
 						</div>
@@ -149,7 +157,7 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 						))}
 					</div>
 
-					<p className="text-[11.5px] text-[#6B7280]">
+					<p className="text-[11.5px] text-[#8E96A4]">
 						© {year} Asynx Engineering ·{' '}
 						<a
 							href="https://asynx.in"
@@ -172,7 +180,7 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 							<Logo className="w-4 h-4" />
 						</div>
 						<span className="text-[15px] font-semibold tracking-tight text-foreground">
-							Asynx Intelligence
+							Keystone by Asynx
 						</span>
 					</div>
 					<p className="text-[12.5px] text-muted-foreground leading-relaxed">
@@ -183,9 +191,9 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 				<div className="w-full max-w-[390px] space-y-6">
 					{children}
 
-					<div className="border-t border-border pt-4 text-center">
+					<div className="border-t border-border pt-4 text-center space-y-2.5">
 						<p className="text-[12.5px] text-muted-foreground">
-							Evaluating Asynx Intelligence for your team?{' '}
+							Evaluating Keystone for your team?{' '}
 							<a
 								href="https://asynx.in"
 								target="_blank"
@@ -195,6 +203,13 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 								Request sandbox access →
 							</a>
 						</p>
+						<Link
+							href="/"
+							className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground hover:text-foreground transition-colors"
+						>
+							<ArrowLeft className="h-3 w-3" />
+							<span>Back to Keystone overview</span>
+						</Link>
 					</div>
 				</div>
 			</div>

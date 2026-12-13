@@ -7,7 +7,11 @@ export default async function WorkspaceLayout({
 }: {
 	children: React.ReactNode;
 }) {
-	await auth.protect();
+	const { userId } = await auth();
+
+	if (!userId) {
+		return <>{children}</>;
+	}
 
 	return (
 		<div className="h-full">

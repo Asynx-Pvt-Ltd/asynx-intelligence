@@ -27,9 +27,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-	title: 'Asynx Intelligence — Enterprise AI Workspace',
+	title: 'Keystone by Asynx — Enterprise AI Workspace',
 	description:
-		'Multi-model enterprise AI workspace with organization-scoped document intelligence and transparent reasoning, engineered by Asynx Engineering.',
+		'Multi-model enterprise AI workspace with organization-scoped document intelligence, BYOK provider controls, and transparent reasoning — engineered by Asynx Engineering.',
 };
 
 export default async function RootLayout({
@@ -38,7 +38,11 @@ export default async function RootLayout({
 	children: React.ReactNode;
 }) {
 	return (
-		<ClerkProvider>
+		<ClerkProvider
+			signInFallbackRedirectUrl="/workspace"
+			signUpFallbackRedirectUrl="/workspace"
+			afterSignOutUrl="/"
+		>
 			<html
 				lang="en"
 				className={cn(inter.variable, newsreader.variable, jetbrainsMono.variable)}

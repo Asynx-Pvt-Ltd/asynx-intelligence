@@ -29,9 +29,14 @@ const HomeNavbar = ({ className }: HomeNavbarProps) => {
 					<PanelLeft className="h-4 w-4" />
 				</button>
 
-				<span className="text-[13px] font-semibold tracking-tight text-foreground">
-					Asynx Intelligence
-				</span>
+				<div className="flex items-baseline gap-1.5">
+					<span className="text-[13px] font-semibold tracking-tight text-foreground">
+						Keystone
+					</span>
+					<span className="hidden sm:inline text-[11.5px] text-muted-foreground">
+						by Asynx
+					</span>
+				</div>
 			</div>
 
 			<a
