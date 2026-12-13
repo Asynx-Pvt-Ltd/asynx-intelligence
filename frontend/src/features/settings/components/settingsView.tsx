@@ -1,16 +1,17 @@
 'use client';
 
-import { cn } from '@/src/lib/utils';
-import { useClerk, useOrganization, useUser } from '@clerk/nextjs';
-import { Monitor, Moon, Sun, Check } from 'lucide-react';
-import { CHAT_MODELS } from '@/src/constants/chat/chatModels.constants';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { KEYBOARD_SHORTCUTS } from '@/src/constants/shortcuts.constants';
 import {
 	THEME_OPTIONS,
 	type ThemeMode,
 } from '@/src/constants/theme.constants';
-import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { useThemePreference } from '@/src/hooks/useThemePreference';
+import { cn } from '@/src/lib/utils';
+import AccountSection from './AccountSection';
+import DefaultModelSection from './DefaultModelSection';
+import OrgAiProvidersSection from './OrgAiProvidersSection';
+import { Card, Row, SectionHeader } from './SettingsPrimitives';
 
 const THEME_ICONS: Record<ThemeMode, typeof Sun> = {
 	light: Sun,
@@ -18,83 +19,9 @@ const THEME_ICONS: Record<ThemeMode, typeof Sun> = {
 	system: Monitor,
 };
 
-function SectionHeader({
-	title,
-	description,
-}: {
-	title: string;
-	description?: string;
-}) {
-	return (
-		<div className="mb-3.5">
-			<h2 className="text-[13.5px] font-semibold text-foreground">{title}</h2>
-			{description && (
-				<p className="mt-0.5 text-[12px] text-muted-foreground">
-					{description}
-				</p>
-			)}
-		</div>
-	);
-}
-
-function Card({
-	children,
-	className,
-}: {
-	children: React.ReactNode;
-	className?: string;
-}) {
-	return (
-		<div
-			className={cn(
-				'rounded-2xl border border-border bg-card overflow-hidden',
-				className,
-			)}
-		>
-			{children}
-		</div>
-	);
-}
-
-function Row({
-	label,
-	description,
-	children,
-	border = true,
-}: {
-	label: string;
-	description?: string;
-	children?: React.ReactNode;
-	border?: boolean;
-}) {
-	return (
-		<div
-			className={cn(
-				'flex items-center justify-between gap-6 px-5 py-4',
-				border && 'border-b border-border last:border-0',
-			)}
-		>
-			<div className="min-w-0 flex-1">
-				<p className="text-[13px] font-medium text-foreground">{label}</p>
-				{description && (
-					<p className="mt-0.5 text-[12px] text-muted-foreground leading-relaxed">
-						{description}
-					</p>
-				)}
-			</div>
-			{children && <div className="shrink-0">{children}</div>}
-		</div>
-	);
-}
-
 export default function SettingsView() {
-	const { user } = useUser();
-	const { openUserProfile } = useClerk();
-	const { organization } = useOrganization();
 	const { mounted, themeMode, resolvedMode, setThemeMode } =
 		useThemePreference();
-	const { defaultModel, saveDefaultModel: handleModelChange } =
-		useDefaultModelPreference();
 
 	return (
 		<div className="flex h-full flex-col overflow-y-auto bg-chat-screen scrollbar-thin">
@@ -105,68 +32,22 @@ export default function SettingsView() {
 						Settings
 					</h1>
 					<p className="mt-0.5 text-[12.5px] text-muted-foreground">
-						Manage workspace preferences, default model, and organization profile
+						Manage workspace preferences, organization AI providers, and default
+						model
 					</p>
 				</div>
 			</div>
 
 			<div className="mx-auto w-full max-w-2xl px-5 sm:px-6 py-8 space-y-8">
-				{/* Account */}
-				<section>
-					<SectionHeader
-						title="Account"
-						description="Your profile and organization details"
-					/>
-					<Card>
-						<div className="flex items-center gap-4 px-5 py-4 border-b border-border">
-							{user?.imageUrl ? (
-								// eslint-disable-next-line @next/next/no-img-element
-								<img
-									src={user.imageUrl}
-									alt={user.fullName ?? ''}
-									className="h-10 w-10 rounded-full ring-1 ring-border"
-								/>
-							) : (
-								<div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">
-									{user?.firstName?.[0] ?? '?'}
-								</div>
-							)}
-							<div className="min-w-0 flex-1">
-								<p className="text-[14px] font-semibold text-foreground truncate">
-									{user?.fullName ?? '—'}
-								</p>
-								<p className="text-[12px] text-muted-foreground truncate">
-									{user?.primaryEmailAddress?.emailAddress ?? '—'}
-								</p>
-							</div>
-							<button
-								type="button"
-								onClick={() => openUserProfile()}
-								className={cn(
-									'inline-flex items-center rounded-lg px-3 py-1.5 cursor-pointer',
-									'border border-border bg-background text-[12px] font-medium text-foreground',
-									'hover:border-primary-border hover:text-primary transition-colors duration-150',
-								)}
-							>
-								Manage
-							</button>
-						</div>
+				<AccountSection />
 
-						{organization && (
-							<Row label="Organization" border={false}>
-								<span className="text-[13px] font-medium text-muted-foreground">
-									{organization.name}
-								</span>
-							</Row>
-						)}
-					</Card>
-				</section>
+				<OrgAiProvidersSection />
 
 				{/* Appearance */}
 				<section>
 					<SectionHeader
 						title="Appearance"
-						description="Choose how Asynx Intelligence appears on your device"
+						description="Choose how Keystone appears on your device"
 					/>
 					<Card>
 						<div className="px-5 py-4">
@@ -212,60 +93,7 @@ export default function SettingsView() {
 					</Card>
 				</section>
 
-				{/* Default model */}
-				<section>
-					<SectionHeader
-						title="Default model"
-						description="Selected automatically when starting a new conversation"
-					/>
-					<Card>
-						<div className="divide-y divide-border">
-							{CHAT_MODELS.map((group) => (
-								<div key={group.provider}>
-									<div className="px-5 pt-3.5 pb-1.5">
-										<span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">
-											{group.provider}
-										</span>
-									</div>
-									{group.options.map((option) => {
-										const active = defaultModel === option.value;
-										return (
-											<button
-												key={option.value}
-												type="button"
-												onClick={() => handleModelChange(option.value)}
-												className={cn(
-													'flex w-full items-center justify-between gap-4 px-5 py-3 cursor-pointer',
-													'text-left transition-colors duration-100',
-													active
-														? 'bg-primary-subtle'
-														: 'hover:bg-muted/40',
-												)}
-											>
-												<div className="min-w-0">
-													<p
-														className={cn(
-															'text-[13px] font-medium',
-															active ? 'text-primary' : 'text-foreground',
-														)}
-													>
-														{option.label}
-													</p>
-													<p className="mt-0.5 text-[11.5px] text-muted-foreground">
-														{option.description}
-													</p>
-												</div>
-												{active && (
-													<Check className="h-4 w-4 text-primary shrink-0" />
-												)}
-											</button>
-										);
-									})}
-								</div>
-							))}
-						</div>
-					</Card>
-				</section>
+				<DefaultModelSection />
 
 				{/* Keyboard shortcuts */}
 				<section>
@@ -308,7 +136,7 @@ export default function SettingsView() {
 					<Card>
 						<Row label="Platform" border>
 							<span className="text-[13px] font-medium text-foreground">
-								Asynx Intelligence
+								Keystone by Asynx
 							</span>
 						</Row>
 						<Row label="Engineered by" border>

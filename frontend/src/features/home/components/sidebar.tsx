@@ -5,7 +5,7 @@ import { ThemeToggle } from '@/src/components/ui/themeToggle';
 import { cn } from '@/src/lib/utils';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
 import { useChatStore } from '@/src/stores/chat/chatStore';
-import { OrganizationSwitcher, UserButton } from '@clerk/nextjs';
+import { OrganizationSwitcher, useAuth, UserButton } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
 	FileText,
@@ -21,7 +21,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { getConversations } from '@/src/features/chat/lib/chatHistory';
 import type { Conversation } from '@/src/features/chat/types/chatHistory';
-import SidebarConversationList from './sidebarConversationList';
+import SidebarConversationList from '@/src/features/home/components/sidebarConversationList';
 
 interface SidebarProps {
 	className?: string;
@@ -43,6 +43,7 @@ const Sidebar = ({
 	onOpenSettings,
 }: SidebarProps) => {
 	const pathname = usePathname();
+	const { isLoaded, isSignedIn, orgId } = useAuth();
 	const [chats, setChats] = useState<Conversation[]>([]);
 	const [search, setSearch] = useState('');
 
@@ -53,6 +54,13 @@ const Sidebar = ({
 	const closeMobile = useChatSidebarStore((state) => state.closeMobile);
 
 	useEffect(() => {
+		if (!isLoaded) return;
+
+		if (!isSignedIn || !orgId) {
+			setChats([]);
+			return;
+		}
+
 		let cancelled = false;
 		const fetchConversations = async () => {
 			try {
@@ -68,7 +76,7 @@ const Sidebar = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [conversationsDirty]);
+	}, [conversationsDirty, isLoaded, isSignedIn, orgId]);
 
 	useEffect(() => {
 		closeMobile();
@@ -83,7 +91,7 @@ const Sidebar = ({
 						<Logo className="w-4 h-4" enableRedirect />
 					</div>
 					<span className="truncate text-[13px] font-semibold tracking-tight text-sidebar-foreground-active">
-						Asynx Intelligence
+						Keystone
 					</span>
 				</div>
 
@@ -94,8 +102,8 @@ const Sidebar = ({
 							onNewChat();
 							if (isMobile) closeMobile();
 						}}
-						title="New chat"
-						aria-label="New chat"
+						title="New thread"
+						aria-label="New thread"
 						className={cn(
 							'flex items-center gap-1 rounded-lg px-2 py-1 cursor-pointer',
 							'text-[11.5px] font-medium text-sidebar-primary',
@@ -193,7 +201,10 @@ const Sidebar = ({
 			{isMobile && (
 				<div className="flex items-center justify-between border-t border-sidebar-border px-3 py-2.5 shrink-0">
 					<OrganizationSwitcher
-						afterSelectOrganizationUrl="/"
+						hidePersonal
+						afterSelectOrganizationUrl="/workspace"
+						afterCreateOrganizationUrl="/workspace"
+						afterLeaveOrganizationUrl="/workspace"
 						appearance={{
 							elements: {
 								rootBox: 'flex items-center',
@@ -305,7 +316,10 @@ const Sidebar = ({
 
 						<div className={cn(iconBtn, 'p-0')}>
 							<OrganizationSwitcher
-								afterSelectOrganizationUrl="/"
+								hidePersonal
+								afterSelectOrganizationUrl="/workspace"
+								afterCreateOrganizationUrl="/workspace"
+								afterLeaveOrganizationUrl="/workspace"
 								appearance={{
 									elements: {
 										rootBox: 'flex h-8 w-8 items-center justify-center',

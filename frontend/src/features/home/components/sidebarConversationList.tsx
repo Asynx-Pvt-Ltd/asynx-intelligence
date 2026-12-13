@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { cn } from '@/src/lib/utils';
 import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
 import type { Conversation } from '@/src/features/chat/types/chatHistory';
+import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 
 type Group = { label: string; chats: Conversation[] };
 
@@ -107,6 +108,8 @@ export default function SidebarConversationList({
 										{chat.title || 'Untitled Thread'}
 									</span>
 
+									<ThreadStatusIndicator chatId={chat.id} />
+
 									<RowMenuWrapper
 										chatId={chat.id}
 										chatTitle={chat.title || ''}
@@ -123,6 +126,41 @@ export default function SidebarConversationList({
 		</div>
 	);
 }
+
+const ThreadStatusIndicator = ({ chatId }: { chatId: string }) => {
+	const isStreaming = useChatThreadStore(
+		(state) => state.threads[chatId]?.status === 'streaming',
+	);
+	const hasBackgroundError = useChatThreadStore(
+		(state) => state.threads[chatId]?.hasBackgroundError ?? false,
+	);
+
+	if (isStreaming) {
+		return (
+			<span
+				title="Generating response"
+				className="relative flex h-2 w-2 shrink-0 items-center justify-center"
+			>
+				<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sidebar-primary opacity-55 motion-reduce:animate-none" />
+				<span className="relative inline-flex h-2 w-2 rounded-full bg-sidebar-primary" />
+				<span className="sr-only">Generating response</span>
+			</span>
+		);
+	}
+
+	if (hasBackgroundError) {
+		return (
+			<span
+				title="Response failed"
+				className="inline-flex h-1.5 w-1.5 shrink-0 rounded-full bg-destructive"
+			>
+				<span className="sr-only">Response failed</span>
+			</span>
+		);
+	}
+
+	return null;
+};
 
 const RowMenuWrapper = ({
 	chatId,
