@@ -1,0 +1,22 @@
+# Cloud Build pipeline for the Next.js frontend (`frontend/Dockerfile`) from monorepo root
+substitutions:
+  _IMAGE_URI: ''
+  _NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ''
+  _NEXT_PUBLIC_APP_URL: ''
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-f'
+      - 'frontend/Dockerfile'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${_NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY}'
+      - '--build-arg'
+      - 'NEXT_PUBLIC_APP_URL=${_NEXT_PUBLIC_APP_URL}'
+      - '-t'
+      - '${_IMAGE_URI}'
+      - '.'
+
+images:
+  - '${_IMAGE_URI}'

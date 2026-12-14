@@ -1,0 +1,12 @@
+node_modules
+.next
+.turbo
+.git
+.gitignore
+.env
+.env*
+tsconfig.tsbuildinfo
+Dockerfile*
+docker-compose*.yml
+.DS_Store
+*.log

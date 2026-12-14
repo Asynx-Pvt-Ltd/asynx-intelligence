@@ -1,6 +1,13 @@
 **/.venv
 **/.env
+**/.env.*
 **/__pycache__
 node_modules
 .next
 .*
+!.gitignore
+!.dockerignore
+!.gcloudignore
+!.env.docker.example
+!**/.env.example
+!**/.env.cloudrun.example

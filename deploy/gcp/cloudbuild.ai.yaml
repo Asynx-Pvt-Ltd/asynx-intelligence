@@ -1,0 +1,58 @@
+# Cloud Build specification for building & deploying the single Keystone AI container to Cloud Run
+# Usage:
+#   gcloud builds submit ./ai --config deploy/gcp/cloudbuild.ai.yaml \
+#     --substitutions=_REGION=us-central1,_SERVICE=keystone-ai,_ARTIFACT_REPO=keystone
+
+substitutions:
+  _REGION: us-central1
+  _SERVICE: keystone-ai
+  _ARTIFACT_REPO: keystone
+  _TAG: latest
+
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'build'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE}:${BUILD_ID}'
+      - '-t'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE}:${_TAG}'
+      - '.'
+
+  - name: 'gcr.io/cloud-builders/docker'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE}'
+
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE}'
+      - '--image'
+      - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE}:${BUILD_ID}'
+      - '--region'
+      - '${_REGION}'
+      - '--platform'
+      - 'managed'
+      - '--allow-unauthenticated'
+      - '--min-instances'
+      - '0'
+      - '--max-instances'
+      - '3'
+      - '--cpu'
+      - '1'
+      - '--memory'
+      - '1Gi'
+      - '--concurrency'
+      - '40'
+      - '--timeout'
+      - '300'
+      - '--cpu-throttling'
+      - '--port'
+      - '8000'
+
+images:
+  - '${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_ARTIFACT_REPO}/${_SERVICE}:${_TAG}'
