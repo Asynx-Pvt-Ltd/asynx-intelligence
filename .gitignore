@@ -8,6 +8,7 @@ node_modules
 !.gitignore
 !.dockerignore
 !.gcloudignore
+!.nvmrc
 !.env.docker.example
 !**/.env.example
 !**/.env.cloudrun.example

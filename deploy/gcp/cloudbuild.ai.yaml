@@ -1,10 +1,10 @@
 # Cloud Build specification for building & deploying the single Keystone AI container to Cloud Run
 # Usage:
 #   gcloud builds submit ./ai --config deploy/gcp/cloudbuild.ai.yaml \
-#     --substitutions=_REGION=us-central1,_SERVICE=keystone-ai,_ARTIFACT_REPO=keystone
+#     --substitutions=_REGION=asia-southeast1,_SERVICE=keystone-ai,_ARTIFACT_REPO=keystone
 
 substitutions:
-  _REGION: us-central1
+  _REGION: asia-southeast1
   _SERVICE: keystone-ai
   _ARTIFACT_REPO: keystone
   _TAG: latest

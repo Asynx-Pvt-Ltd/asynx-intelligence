@@ -1,14 +1,12 @@
 # Build from monorepo root: docker build -f frontend/Dockerfile .
 # ---------- Base ----------
-FROM node:20-slim AS base
+FROM node:26-slim AS base
 
 ENV PNPM_HOME="/pnpm" \
     PATH="$PNPM_HOME:$PATH" \
-    COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
     NEXT_TELEMETRY_DISABLED=1
 
-RUN corepack enable \
-    && corepack prepare pnpm@12.29.0 --activate
+RUN npm install -g pnpm@12.29.0
 
 
 # ---------- Dependencies ----------
@@ -48,7 +46,7 @@ RUN pnpm --filter frontend build
 
 
 # ---------- Runner (GCP Cloud Run / Artifact Registry ready) ----------
-FROM node:20-slim AS runner
+FROM node:26-slim AS runner
 
 WORKDIR /app
 
