@@ -1,7 +1,7 @@
-import { auth } from '@clerk/nextjs/server';
+import { requirePageSession } from '@/src/lib/requirePageSession';
 import SettingsView from '@/src/features/settings/components/settingsView';
 
 export default async function Page() {
-	await auth.protect();
+	await requirePageSession();
 	return <SettingsView />;
 }

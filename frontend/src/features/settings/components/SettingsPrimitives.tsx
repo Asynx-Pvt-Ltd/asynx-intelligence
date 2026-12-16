@@ -27,12 +27,11 @@ export function SectionHeader({
 export function Card({
 	children,
 	className,
-}: {
-	children: React.ReactNode;
-	className?: string;
-}) {
+	...props
+}: React.HTMLAttributes<HTMLDivElement>) {
 	return (
 		<div
+			{...props}
 			className={cn(
 				'rounded-2xl border border-border bg-card overflow-hidden',
 				className,

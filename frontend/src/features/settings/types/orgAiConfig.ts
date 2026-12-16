@@ -15,10 +15,19 @@ export interface SandboxUsageSummary {
 	rpm_limit: number;
 }
 
+export interface AvailableProvidersSummary {
+	openai: boolean;
+	anthropic: boolean;
+	xai: boolean;
+	private: boolean;
+	private_embedding: boolean;
+}
+
 export interface OrgAiConfigResponse {
 	org_id: string;
 	is_admin: boolean;
 	is_sandbox: boolean;
+	available_providers: AvailableProvidersSummary;
 	has_openai_key: boolean;
 	openai_api_key_masked: string | null;
 	has_anthropic_key: boolean;

@@ -1,4 +1,4 @@
-import { auth } from '@clerk/nextjs/server';
+import { requirePageSession } from '@/src/lib/requirePageSession';
 import ChatScreen from '@/src/features/chat/pages/chatScreen';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
 
@@ -8,7 +8,7 @@ type PageProps = {
 };
 
 export default async function ChatPage({ params, searchParams }: PageProps) {
-	await auth.protect();
+	await requirePageSession();
 	const { id } = await params;
 	const { model } = await searchParams;
 

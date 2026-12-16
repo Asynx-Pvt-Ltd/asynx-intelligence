@@ -1,4 +1,5 @@
 import type {
+	AvailableProvidersSummary,
 	OrgAiConfigResponse,
 	OrgAiConfigUpdateRequest,
 	OrgAiTestRequest,
@@ -53,12 +54,30 @@ function normalizeSandboxUsage(raw: unknown): SandboxUsageSummary {
 	};
 }
 
+function normalizeAvailableProviders(
+	raw: unknown,
+	fallback: AvailableProvidersSummary,
+): AvailableProvidersSummary {
+	const record = isRecord(raw) ? raw : {};
+	return {
+		openai: readBoolean(record.openai, fallback.openai),
+		anthropic: readBoolean(record.anthropic, fallback.anthropic),
+		xai: readBoolean(record.xai, fallback.xai),
+		private: readBoolean(record.private, fallback.private),
+		private_embedding: readBoolean(
+			record.private_embedding,
+			fallback.private_embedding,
+		),
+	};
+}
+
 function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 	const r = isRecord(raw) ? raw : {};
 	const openaiMasked = readOptionalString(r.openai_api_key_masked);
 	const anthropicMasked = readOptionalString(r.anthropic_api_key_masked);
 	const xaiMasked = readOptionalString(r.xai_api_key_masked);
 	const privateBaseUrl = readOptionalString(r.private_llm_base_url);
+	const privateModel = readOptionalString(r.private_llm_model);
 	const privateApiKeyMasked = readOptionalString(r.private_llm_api_key_masked);
 
 	const hasOpenaiKey = readBoolean(r.has_openai_key, Boolean(openaiMasked));
@@ -71,19 +90,32 @@ function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 		r.has_private_llm_key,
 		Boolean(privateApiKeyMasked),
 	);
+	const hasPrivateEndpoint = Boolean(privateBaseUrl && privateModel);
 
 	const isSandbox = readBoolean(
 		r.is_sandbox,
-		!(hasOpenaiKey || hasAnthropicKey || hasXaiKey || Boolean(privateBaseUrl)),
+		!(hasOpenaiKey || hasAnthropicKey || hasXaiKey || hasPrivateEndpoint),
 	);
 
 	const embeddingProvider: OrgEmbeddingProvider =
 		r.embedding_provider === 'private' ? 'private' : 'openai';
 
+	const availableProviders = normalizeAvailableProviders(
+		r.available_providers,
+		{
+			openai: hasOpenaiKey,
+			anthropic: hasAnthropicKey,
+			xai: hasXaiKey,
+			private: hasPrivateEndpoint,
+			private_embedding: embeddingProvider === 'private',
+		},
+	);
+
 	return {
 		org_id: readOptionalString(r.org_id) ?? '',
 		is_admin: readBoolean(r.is_admin, false),
 		is_sandbox: isSandbox,
+		available_providers: availableProviders,
 		has_openai_key: hasOpenaiKey,
 		openai_api_key_masked: openaiMasked,
 		has_anthropic_key: hasAnthropicKey,
@@ -92,7 +124,7 @@ function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 		has_xai_key: hasXaiKey,
 		xai_api_key_masked: xaiMasked,
 		private_llm_base_url: privateBaseUrl,
-		private_llm_model: readOptionalString(r.private_llm_model),
+		private_llm_model: privateModel,
 		has_private_llm_key: hasPrivateLlmKey,
 		private_llm_api_key_masked: privateApiKeyMasked,
 		embedding_provider: embeddingProvider,

@@ -62,6 +62,7 @@ export function PrivateEndpointCard({
 					disabled={
 						disabled ||
 						!privateLlmBaseUrl.trim() ||
+						!privateLlmModel.trim() ||
 						(clearedPrivateKey && !privateLlmApiKey.trim())
 					}
 					onClick={onTest}
@@ -75,7 +76,7 @@ export function PrivateEndpointCard({
 							htmlFor="private-llm-base-url"
 							className="block text-[12px] font-medium text-foreground mb-1.5"
 						>
-							Base URL
+							Base URL <span className="text-muted-foreground font-normal">(required)</span>
 						</label>
 						<input
 							id="private-llm-base-url"
@@ -93,7 +94,7 @@ export function PrivateEndpointCard({
 							htmlFor="private-llm-model"
 							className="block text-[12px] font-medium text-foreground mb-1.5"
 						>
-							Model ID
+							Model ID <span className="text-muted-foreground font-normal">(required)</span>
 						</label>
 						<input
 							id="private-llm-model"
@@ -106,6 +107,11 @@ export function PrivateEndpointCard({
 						/>
 					</div>
 				</div>
+
+				<p className="text-[11.5px] text-muted-foreground">
+					Both Base URL and Model ID must pass Test Connection before Private Local
+					LLM is enabled for your organization.
+				</p>
 
 				<MaskedSecretInput
 					id="private-llm-api-key"

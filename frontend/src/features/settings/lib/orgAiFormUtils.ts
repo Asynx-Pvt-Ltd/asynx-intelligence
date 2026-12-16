@@ -86,6 +86,65 @@ export function isOrgAiFormDirty(
 	);
 }
 
+/**
+ * Returns true if only one of Private Base URL or Private Model ID is entered.
+ */
+export function hasIncompletePrivateLlmConfig(form: OrgAiFormState): boolean {
+	const hasUrl = form.privateLlmBaseUrl.trim().length > 0;
+	const hasModel = form.privateLlmModel.trim().length > 0;
+	return hasUrl !== hasModel;
+}
+
+/**
+ * Lists modified/newly added providers that must pass Test Connection before saving.
+ */
+export function getModifiedProvidersRequiringVerification(
+	config: OrgAiConfigResponse | null,
+	form: OrgAiFormState,
+): OrgAiTestProviderId[] {
+	if (!config) return [];
+	const pending: OrgAiTestProviderId[] = [];
+
+	if (form.openaiApiKey.trim().length > 0) {
+		pending.push('openai');
+	}
+
+	const anthropicUrlChanged =
+		form.anthropicBaseUrl.trim() !== (config.anthropic_base_url ?? '') &&
+		form.anthropicBaseUrl.trim().length > 0;
+	if (form.anthropicApiKey.trim().length > 0 || anthropicUrlChanged) {
+		pending.push('anthropic');
+	}
+
+	if (form.xaiApiKey.trim().length > 0) {
+		pending.push('xai');
+	}
+
+	const privateComplete =
+		form.privateLlmBaseUrl.trim().length > 0 &&
+		form.privateLlmModel.trim().length > 0;
+	const privateChanged =
+		form.privateLlmBaseUrl.trim() !== (config.private_llm_base_url ?? '') ||
+		form.privateLlmModel.trim() !== (config.private_llm_model ?? '') ||
+		form.privateLlmApiKey.trim().length > 0;
+	if (privateComplete && privateChanged) {
+		pending.push('private');
+	}
+
+	const embChanged =
+		form.embeddingProvider === 'private' &&
+		(form.embeddingProvider !== config.embedding_provider ||
+			form.privateEmbeddingBaseUrl.trim() !==
+				(config.private_embedding_base_url ?? '') ||
+			form.privateEmbeddingModel.trim() !==
+				(config.private_embedding_model ?? ''));
+	if (embChanged && (form.privateEmbeddingBaseUrl.trim() || privateComplete)) {
+		pending.push('private_embedding');
+	}
+
+	return pending;
+}
+
 function resolveSecretField(raw: string, shouldClear: boolean): string | null {
 	const trimmed = raw.trim();
 	if (trimmed) return trimmed;
@@ -147,7 +206,11 @@ export function buildOrgAiTestPayload(
 		case 'private_embedding':
 			return {
 				provider,
-				base_url: form.privateEmbeddingBaseUrl.trim() || null,
+				api_key: form.privateLlmApiKey.trim() || null,
+				base_url:
+					form.privateEmbeddingBaseUrl.trim() ||
+					form.privateLlmBaseUrl.trim() ||
+					null,
 				model: form.privateEmbeddingModel.trim() || null,
 			};
 	}

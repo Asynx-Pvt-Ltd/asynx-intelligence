@@ -1,7 +1,7 @@
-import { auth } from '@clerk/nextjs/server';
+import { requirePageSession } from '@/src/lib/requirePageSession';
 import { Home } from '@/src/features/home/components/home';
 
 export default async function WorkspacePage() {
-	await auth.protect();
+	await requirePageSession();
 	return <Home />;
 }

@@ -1,6 +1,5 @@
 'use client';
 
-import { useOrganization } from '@clerk/nextjs';
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -8,28 +7,7 @@ import {
 	Lock,
 	RotateCcw,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-	getOrgAiConfig,
-	resetOrgAiConfig,
-	testOrgAiConfig,
-	updateOrgAiConfig,
-} from '@/src/features/settings/lib/orgAiConfigClient';
-import {
-	buildOrgAiTestPayload,
-	buildOrgAiUpdatePayload,
-	type ClearedSecrets,
-	EMPTY_ORG_AI_FORM,
-	formFromOrgAiConfig,
-	INITIAL_CLEARED_SECRETS,
-	isOrgAiFormDirty,
-	type OrgAiFormState,
-} from '@/src/features/settings/lib/orgAiFormUtils';
-import type {
-	OrgAiConfigResponse,
-	OrgAiTestProviderId,
-	OrgAiTestResponse,
-} from '@/src/features/settings/types/orgAiConfig';
+import { useOrgAiSettingsForm } from '@/src/features/settings/hooks/useOrgAiSettingsForm';
 import { cn } from '@/src/lib/utils';
 import { CloudProvidersCard } from './CloudProvidersCard';
 import { EmbeddingProviderCard } from './EmbeddingProviderCard';
@@ -38,184 +16,31 @@ import { PrivateEndpointCard } from './PrivateEndpointCard';
 import { Card, SectionHeader } from './SettingsPrimitives';
 
 export default function OrgAiProvidersSection() {
-	const { organization, membership, isLoaded } = useOrganization();
-	const orgId = organization?.id ?? null;
-
-	const [config, setConfig] = useState<OrgAiConfigResponse | null>(null);
-	const [form, setForm] = useState<OrgAiFormState>(EMPTY_ORG_AI_FORM);
-	const [cleared, setCleared] = useState<ClearedSecrets>(
-		INITIAL_CLEARED_SECRETS,
-	);
-	const [loading, setLoading] = useState(true);
-	const [loadError, setLoadError] = useState<string | null>(null);
-	const [saving, setSaving] = useState(false);
-	const [reverting, setReverting] = useState(false);
-	const [confirmRevert, setConfirmRevert] = useState(false);
-	const [saveFeedback, setSaveFeedback] = useState<{
-		type: 'success' | 'error';
-		message: string;
-	} | null>(null);
-	const [testingProvider, setTestingProvider] =
-		useState<OrgAiTestProviderId | null>(null);
-	const [testResults, setTestResults] = useState<
-		Partial<Record<OrgAiTestProviderId, OrgAiTestResponse>>
-	>({});
-
-	const loadRequestIdRef = useRef(0);
-	const isAdmin = config
-		? config.is_admin
-		: membership?.role === 'org:admin';
-
-	const loadConfig = useCallback(async () => {
-		const requestId = ++loadRequestIdRef.current;
-		setLoading(true);
-		setLoadError(null);
-		try {
-			const data = await getOrgAiConfig();
-			if (loadRequestIdRef.current !== requestId) return;
-			setConfig(data);
-			setForm(formFromOrgAiConfig(data));
-			setCleared(INITIAL_CLEARED_SECRETS);
-		} catch (err) {
-			if (loadRequestIdRef.current !== requestId) return;
-			setLoadError(
-				err instanceof Error
-					? err.message
-					: 'Unable to load organization AI provider settings.',
-			);
-		} finally {
-			if (loadRequestIdRef.current === requestId) setLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
-		setTestResults({});
-		setSaveFeedback(null);
-		setLoadError(null);
-		setConfirmRevert(false);
-		setConfig(null);
-		setForm(EMPTY_ORG_AI_FORM);
-		setCleared(INITIAL_CLEARED_SECRETS);
-
-		if (!isLoaded || !orgId) return;
-		void loadConfig();
-		return () => {
-			loadRequestIdRef.current += 1;
-		};
-	}, [isLoaded, orgId, loadConfig]);
-
-	const isDirty = useMemo(
-		() => isOrgAiFormDirty(config, form, cleared),
-		[config, form, cleared],
-	);
-
-	const patchForm = useCallback((partial: Partial<OrgAiFormState>) => {
-		setSaveFeedback(null);
-		setForm((prev) => ({ ...prev, ...partial }));
-	}, []);
-
-	const handleSecretChange = useCallback(
-		(
-			field:
-				| 'openaiApiKey'
-				| 'anthropicApiKey'
-				| 'xaiApiKey'
-				| 'privateLlmApiKey',
-			clearKey: keyof ClearedSecrets,
-			val: string,
-		) => {
-			setSaveFeedback(null);
-			setCleared((prev) => ({ ...prev, [clearKey]: false }));
-			setForm((prev) => ({ ...prev, [field]: val }));
-		},
-		[],
-	);
-
-	const toggleCleared = useCallback((key: keyof ClearedSecrets) => {
-		setSaveFeedback(null);
-		setCleared((prev) => ({ ...prev, [key]: !prev[key] }));
-	}, []);
-
-	const handleTest = async (provider: OrgAiTestProviderId) => {
-		setTestingProvider(provider);
-		setTestResults((prev) => ({ ...prev, [provider]: undefined }));
-		try {
-			const res = await testOrgAiConfig(buildOrgAiTestPayload(provider, form));
-			setTestResults((prev) => ({ ...prev, [provider]: res }));
-		} catch (err) {
-			setTestResults((prev) => ({
-				...prev,
-				[provider]: {
-					ok: false,
-					provider,
-					latency_ms: 0,
-					detail:
-						err instanceof Error ? err.message : 'Connection test failed.',
-				},
-			}));
-		} finally {
-			setTestingProvider(null);
-		}
-	};
-
-	const handleSave = async (e: React.FormEvent) => {
-		e.preventDefault();
-		if (!isDirty || saving || reverting) return;
-		setSaving(true);
-		setSaveFeedback(null);
-		setConfirmRevert(false);
-		try {
-			const updated = await updateOrgAiConfig(
-				buildOrgAiUpdatePayload(form, cleared),
-			);
-			setConfig(updated);
-			setForm(formFromOrgAiConfig(updated));
-			setCleared(INITIAL_CLEARED_SECRETS);
-			setSaveFeedback({
-				type: 'success',
-				message: 'Organization provider settings saved.',
-			});
-		} catch (err) {
-			setSaveFeedback({
-				type: 'error',
-				message:
-					err instanceof Error
-						? err.message
-						: 'Failed to save provider settings.',
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	const handleRevertToSandbox = async () => {
-		if (!confirmRevert) {
-			setConfirmRevert(true);
-			return;
-		}
-		setReverting(true);
-		setSaveFeedback(null);
-		try {
-			const updated = await resetOrgAiConfig();
-			setConfig(updated);
-			setForm(formFromOrgAiConfig(updated));
-			setCleared(INITIAL_CLEARED_SECRETS);
-			setTestResults({});
-			setConfirmRevert(false);
-			setSaveFeedback({
-				type: 'success',
-				message: 'Reverted to Managed Evaluation Sandbox.',
-			});
-		} catch (err) {
-			setSaveFeedback({
-				type: 'error',
-				message:
-					err instanceof Error ? err.message : 'Failed to revert to sandbox.',
-			});
-		} finally {
-			setReverting(false);
-		}
-	};
+	const {
+		config,
+		form,
+		cleared,
+		loading,
+		loadError,
+		saving,
+		reverting,
+		confirmRevert,
+		setConfirmRevert,
+		saveFeedback,
+		testingProvider,
+		testResults,
+		isAdmin,
+		isDirty,
+		incompletePrivate,
+		pendingVerification,
+		loadConfig,
+		patchForm,
+		handleSecretChange,
+		toggleCleared,
+		handleTest,
+		handleSave,
+		handleRevertToSandbox,
+	} = useOrgAiSettingsForm();
 
 	const actionsDisabled = saving || reverting;
 
@@ -338,6 +163,20 @@ export default function OrgAiProvidersSection() {
 									}
 								/>
 
+								{(incompletePrivate || pendingVerification.length > 0) && (
+									<div
+										role="status"
+										className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-[12px] text-amber-800 dark:text-amber-300"
+									>
+										<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+										<span>
+											{incompletePrivate
+												? 'Enter both Base URL and Model ID for the Private / Self-Hosted endpoint.'
+												: `Run Test Connection for modified providers before saving: ${pendingVerification.join(', ')}.`}
+										</span>
+									</div>
+								)}
+
 								<div className="flex flex-wrap items-center justify-between gap-3 pt-1">
 									<div className="flex items-center gap-2">
 										<button
@@ -375,7 +214,12 @@ export default function OrgAiProvidersSection() {
 
 									<button
 										type="submit"
-										disabled={!isDirty || actionsDisabled}
+										disabled={
+											!isDirty ||
+											actionsDisabled ||
+											incompletePrivate ||
+											pendingVerification.length > 0
+										}
 										className={cn(
 											'inline-flex h-9 items-center gap-2 rounded-lg px-4 cursor-pointer',
 											'bg-primary text-primary-foreground text-[13px] font-medium shadow-xs',
@@ -385,7 +229,7 @@ export default function OrgAiProvidersSection() {
 									>
 										{saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
 										<span>
-											{saving ? 'Saving…' : 'Save provider settings'}
+											{saving ? 'Verifying & Saving…' : 'Save provider settings'}
 										</span>
 									</button>
 								</div>

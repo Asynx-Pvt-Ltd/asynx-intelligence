@@ -1,6 +1,6 @@
 'use client';
 
-import { useAuth } from '@clerk/nextjs';
+import { useAuth, useSession } from '@clerk/nextjs';
 import { Loader2 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -14,12 +14,14 @@ import Sidebar from '@/src/features/home/components/sidebar';
 import { isMacPlatform } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
+import { useOrgAiConfigStore } from '@/src/stores/org/orgAiConfigStore';
 
 function resetTenantSessionState() {
 	abortAllThreadStreams();
 	useUploadStore.getState().clearFiles();
 	useChatStore.getState().clearPendingPrompt();
 	useChatStore.getState().bumpConversationsDirty();
+	useOrgAiConfigStore.getState().reset();
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
@@ -27,6 +29,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 	const router = useRouter();
 	const pathname = usePathname();
 	const { isLoaded, isSignedIn, userId, orgId } = useAuth();
+	const { isLoaded: isSessionLoaded, session } = useSession();
+	const effectiveLoaded = isLoaded && isSessionLoaded;
+	const effectiveUserId = userId ?? session?.user?.id ?? null;
+	const effectiveSignedIn = Boolean(isSignedIn || effectiveUserId);
 	const prevSessionRef = useRef<{
 		userId: string;
 		orgId: string | null;
@@ -36,9 +42,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 		pathname?.startsWith('/chat') || pathname?.includes('/chat/');
 
 	useEffect(() => {
-		if (!isLoaded) return;
+		if (!effectiveLoaded) return;
 
-		if (!isSignedIn || !userId) {
+		if (!effectiveSignedIn || !effectiveUserId) {
 			if (prevSessionRef.current !== null) {
 				resetTenantSessionState();
 				prevSessionRef.current = null;
@@ -48,7 +54,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
 		const nextOrgId = orgId ?? null;
 		const prev = prevSessionRef.current;
-		if (prev && (prev.userId !== userId || prev.orgId !== nextOrgId)) {
+		if (prev && (prev.userId !== effectiveUserId || prev.orgId !== nextOrgId)) {
 			resetTenantSessionState();
 			if (
 				prev.orgId !== null &&
@@ -59,8 +65,8 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 				router.replace('/workspace');
 			}
 		}
-		prevSessionRef.current = { userId, orgId: nextOrgId };
-	}, [isLoaded, isSignedIn, userId, orgId, isChatRoute, router]);
+		prevSessionRef.current = { userId: effectiveUserId, orgId: nextOrgId };
+	}, [effectiveLoaded, effectiveSignedIn, effectiveUserId, orgId, isChatRoute, router]);
 
 	let chatId: string | null = null;
 	if (isChatRoute && pathname) {
@@ -81,7 +87,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 		return () => window.removeEventListener('keydown', handler);
 	}, []);
 
-	if (!isLoaded) {
+	if (!effectiveLoaded) {
 		return (
 			<div
 				className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-background"
@@ -99,7 +105,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 		);
 	}
 
-	if (!isSignedIn) {
+	if (!effectiveSignedIn) {
 		return null;
 	}
 

@@ -1,4 +1,5 @@
 import { DEFAULT_CHAT_MODEL } from '@/src/constants/chat/chatModels.constants';
+import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { useParams } from '@/src/hooks/useParams';
 import { isValidChatModelId } from '@/src/lib/modelPreferences';
 import type { ReadonlyURLSearchParams } from 'next/navigation';
@@ -29,6 +30,8 @@ interface UseChatModelSyncProps {
  */
 export const useChatModelSync = ({ model }: UseChatModelSyncProps) => {
 	const { params, pathname, router } = useParams();
+	const { isLoaded, isModelAvailable, firstAvailableModel } =
+		useOrgAiAvailability();
 
 	const [selectedModel, setSelectedModel] = useState<ChatModel>(() =>
 		getModelFromParams(params, model),
@@ -50,6 +53,13 @@ export const useChatModelSync = ({ model }: UseChatModelSyncProps) => {
 		const modelFromUrl = getModelFromParams(params, model);
 		setSelectedModel((prev) => (prev === modelFromUrl ? prev : modelFromUrl));
 	}, [params, model]);
+
+	useEffect(() => {
+		if (!isLoaded) return;
+		if (!isModelAvailable(selectedModel)) {
+			setSelectedModel(firstAvailableModel);
+		}
+	}, [isLoaded, selectedModel, isModelAvailable, firstAvailableModel]);
 
 	return {
 		selectedModel,
