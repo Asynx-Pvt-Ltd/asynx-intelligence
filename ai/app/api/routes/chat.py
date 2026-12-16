@@ -23,7 +23,11 @@ from app.core.message_utils import (
     extract_last_user_message,
     prepare_messages_for_llm,
 )
-from app.core.org_ai_config import OrgResolvedCredentials, resolve_org_credentials
+from app.core.org_ai_config import (
+    OrgResolvedCredentials,
+    redact_credentials,
+    resolve_org_credentials,
+)
 from app.core.rag.dependencies import get_rag
 from app.core.rate_limit import consume_sandbox_quota, sanitize_k, sanitize_llm_options
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationUpdate
@@ -198,7 +202,7 @@ async def stream_chat_response(
             yield "data: [DONE]\n\n"
         except Exception as e:
             logger.exception("Chat stream error for model=%s", request.model_name)
-            yield f"data: {json.dumps({'error': str(e)})}\n\n"
+            yield f"data: {json.dumps({'error': redact_credentials(str(e), creds)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -226,7 +230,10 @@ async def get_chat_response(
     except AIBackendException as e:
         raise e.to_http_exception()
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"LLM generation failed: {e}")
+        raise HTTPException(
+            status_code=500,
+            detail=redact_credentials(f"LLM generation failed: {e}", creds),
+        )
 
     usage = None
     if ai_message.usage_metadata:

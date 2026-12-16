@@ -2,7 +2,7 @@
 
 import ipaddress
 from datetime import datetime
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator
@@ -124,6 +124,68 @@ def validate_endpoint_url(value: Optional[str]) -> Optional[str]:
     return trimmed
 
 
+class OrgCustomEndpointInput(BaseModel):
+    """Input configuration for a single custom/private OpenAI-compatible endpoint."""
+
+    id: str = Field(..., min_length=1, max_length=64)
+    name: Optional[str] = Field(default=None, max_length=80)
+    base_url: str
+    models: List[str]
+    api_key: Optional[str] = None
+
+    @field_validator("id", mode="before")
+    @classmethod
+    def _trim_id(cls, v: object) -> object:
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _trim_name(cls, v: object) -> Optional[str]:
+        if v is None:
+            return None
+        if not isinstance(v, str):
+            raise ValueError("Endpoint name must be a string")
+        trimmed = v.strip()
+        return trimmed or None
+
+    @field_validator("base_url", mode="before")
+    @classmethod
+    def _validate_base_url(cls, v: Optional[str]) -> str:
+        validated = validate_endpoint_url(v)
+        if not validated:
+            raise ValueError("Custom endpoint base_url must be non-empty")
+        return validated
+
+    @field_validator("models", mode="before")
+    @classmethod
+    def _normalize_models(cls, v: object) -> List[str]:
+        if not isinstance(v, list):
+            raise ValueError("models must be a list of model IDs")
+        seen: set[str] = set()
+        normalized: List[str] = []
+        for item in v:
+            if not isinstance(item, str):
+                raise ValueError("Each model ID must be a string")
+            cleaned = item.strip()
+            if cleaned and cleaned not in seen:
+                seen.add(cleaned)
+                normalized.append(cleaned)
+        if not normalized:
+            raise ValueError("At least one non-empty model ID is required")
+        return normalized
+
+
+class OrgCustomEndpointResponse(BaseModel):
+    """Safe API representation of a custom/private OpenAI-compatible endpoint."""
+
+    id: str
+    name: Optional[str] = None
+    base_url: str
+    models: List[str]
+    has_api_key: bool = False
+    api_key_masked: Optional[str] = None
+
+
 class OrgAIConfigUpdate(BaseModel):
     """Tri-state update payload for organization AI config.
 
@@ -133,13 +195,17 @@ class OrgAIConfigUpdate(BaseModel):
     """
 
     openai_api_key: Optional[str] = None
+    openai_model: Optional[str] = None
     anthropic_api_key: Optional[str] = None
     anthropic_base_url: Optional[str] = None
+    anthropic_model: Optional[str] = None
     xai_api_key: Optional[str] = None
+    xai_model: Optional[str] = None
 
     private_llm_base_url: Optional[str] = None
     private_llm_api_key: Optional[str] = None
     private_llm_model: Optional[str] = None
+    custom_endpoints: Optional[List[OrgCustomEndpointInput]] = None
 
     embedding_provider: Optional[Literal["openai", "private", ""]] = None
     private_embedding_base_url: Optional[str] = None
@@ -190,18 +256,22 @@ class OrgAIConfigResponse(BaseModel):
 
     has_openai_key: bool = False
     openai_api_key_masked: Optional[str] = None
+    openai_model: Optional[str] = None
 
     has_anthropic_key: bool = False
     anthropic_api_key_masked: Optional[str] = None
     anthropic_base_url: Optional[str] = None
+    anthropic_model: Optional[str] = None
 
     has_xai_key: bool = False
     xai_api_key_masked: Optional[str] = None
+    xai_model: Optional[str] = None
 
     has_private_llm_key: bool = False
     private_llm_api_key_masked: Optional[str] = None
     private_llm_base_url: Optional[str] = None
     private_llm_model: Optional[str] = None
+    custom_endpoints: List[OrgCustomEndpointResponse] = Field(default_factory=list)
 
     embedding_provider: Optional[Literal["openai", "private"]] = None
     private_embedding_base_url: Optional[str] = None
@@ -217,6 +287,10 @@ class OrgAIConfigTestRequest(BaseModel):
     """Request body for live connectivity verification of an org AI provider."""
 
     provider: Literal["openai", "anthropic", "xai", "private", "private_embedding"]
+    endpoint_id: Optional[str] = Field(
+        default=None,
+        description="Optional custom endpoint ID to resolve saved credentials for when testing 'private'.",
+    )
     api_key: Optional[str] = Field(
         default=None,
         description="Optional unsaved API key to test; falls back to saved org key when omitted.",

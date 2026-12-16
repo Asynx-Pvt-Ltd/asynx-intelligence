@@ -12,10 +12,11 @@ from langchain_openai import ChatOpenAI
 
 from app.core.config import settings
 from app.core.exceptions import InvalidInputError
+from app.core.org_ai_config import parse_model_ids
 from app.schemas.org_config import validate_endpoint_url
 
 if TYPE_CHECKING:
-    from app.core.org_ai_config import OrgResolvedCredentials
+    from app.core.org_ai_config import OrgResolvedCredentials, ResolvedCustomEndpoint
 
 try:
     from langchain_anthropic import ChatAnthropic
@@ -52,26 +53,57 @@ class LLMService:
         return validated or None
 
     @staticmethod
+    def _find_custom_endpoint(
+        model_name: str,
+        creds: Optional["OrgResolvedCredentials"] = None,
+    ) -> Optional["ResolvedCustomEndpoint"]:
+        """Return the matching custom endpoint for ``model_name``, if configured."""
+        if creds is None or not creds.custom_endpoints:
+            return None
+
+        normalized = model_name.strip().lower()
+        candidate = (
+            normalized.split(":", 1)[1].strip()
+            if normalized.startswith("private:")
+            else normalized
+        )
+        for endpoint in creds.custom_endpoints:
+            if any(m.lower() in (normalized, candidate) for m in endpoint.models):
+                return endpoint
+
+        if normalized in ("private", "private:default"):
+            return creds.custom_endpoints[0]
+        return None
+
+    @staticmethod
     def _detect_provider(
         model_name: str,
         creds: Optional["OrgResolvedCredentials"] = None,
     ) -> Provider:
         """Infer the provider from the model name and optional org private model config."""
+        if LLMService._find_custom_endpoint(model_name, creds) is not None:
+            return "private"
+
         normalized = model_name.strip().lower()
 
-        if (
-            creds is not None
-            and creds.private_llm_base_url
-            and creds.private_llm_model
-            and normalized == creds.private_llm_model.strip().lower()
-        ):
-            return "private"
+        if creds is not None:
+            org_provider_models: tuple[tuple[Provider, Optional[str]], ...] = (
+                ("private", creds.private_llm_model if creds.private_llm_base_url else None),
+                ("openai", creds.openai_model if creds.openai_api_key else None),
+                ("anthropic", creds.anthropic_model if creds.anthropic_api_key else None),
+                ("xai", creds.xai_model if creds.xai_api_key else None),
+            )
+            for candidate_provider, raw_models in org_provider_models:
+                if any(
+                    normalized == m.lower() for m in parse_model_ids(raw_models)
+                ):
+                    return candidate_provider
 
         if (
             creds is None
             and settings.PRIVATE_LLM_BASE_URL
             and settings.PRIVATE_LLM_MODEL
-            and normalized == settings.PRIVATE_LLM_MODEL.strip().lower()
+            and normalized in {m.lower() for m in parse_model_ids(settings.PRIVATE_LLM_MODEL)}
         ):
             return "private"
 
@@ -121,16 +153,21 @@ class LLMService:
 
         if requested_provider == "private":
             if creds is not None and not creds.is_sandbox:
-                if not (creds.private_llm_base_url and creds.private_llm_model):
+                matched_ep = LLMService._find_custom_endpoint(model_name, creds)
+                if (
+                    matched_ep is None
+                    and not creds.custom_endpoints
+                    and not (creds.private_llm_base_url and creds.private_llm_model)
+                ):
                     raise InvalidInputError(
-                        "Private LLM is not configured and verified for this organization. Configure it in Organization Settings."
+                        "Custom / Private Endpoint is not configured and verified for this organization. Configure it in Organization Settings."
                     )
                 return "private", model_name
 
             if settings.PRIVATE_LLM_BASE_URL and settings.PRIVATE_LLM_MODEL:
                 return "private", settings.PRIVATE_LLM_MODEL
             raise InvalidInputError(
-                "Private LLM is not configured for this workspace. Configure and verify a Private Endpoint in Organization Settings."
+                "Custom / Private Endpoint is not configured for this workspace. Configure and verify a Custom Endpoint in Organization Settings."
             )
 
         if creds is not None and creds.is_sandbox:
@@ -209,13 +246,12 @@ class LLMService:
             provider=provider,
             creds=creds,
         )
-        api_key = LLMService._get_api_key(resolved_provider, creds=creds)
 
         if resolved_provider == "openai":
             return ChatOpenAI(
                 model=effective_model,
                 streaming=streaming,
-                api_key=api_key,
+                api_key=LLMService._get_api_key("openai", creds=creds),
                 **kwargs,
             )
 
@@ -238,7 +274,7 @@ class LLMService:
             return ChatAnthropic(
                 model=effective_model,
                 streaming=streaming,
-                api_key=api_key,
+                api_key=LLMService._get_api_key("anthropic", creds=creds),
                 **anthropic_kwargs,
             )
 
@@ -252,14 +288,25 @@ class LLMService:
             return ChatXAI(
                 model=effective_model,
                 streaming=streaming,
-                api_key=api_key,
+                api_key=LLMService._get_api_key("xai", creds=creds),
                 **kwargs,
             )
 
         if resolved_provider == "private":
             if creds is not None and not creds.is_sandbox:
-                private_base_url = creds.private_llm_base_url
-                private_default_model = creds.private_llm_model
+                matched_ep = LLMService._find_custom_endpoint(effective_model, creds)
+                if matched_ep is None and creds.custom_endpoints:
+                    matched_ep = creds.custom_endpoints[0]
+
+                if matched_ep is not None:
+                    private_base_url = matched_ep.base_url
+                    private_api_key = matched_ep.api_key or "local"
+                    private_default_model = ", ".join(matched_ep.models)
+                else:
+                    private_base_url = creds.private_llm_base_url
+                    private_api_key = LLMService._get_api_key("private", creds=creds)
+                    private_default_model = creds.private_llm_model
+
                 if not private_base_url:
                     raise InvalidInputError(
                         "Private LLM base URL is not configured for this organization."
@@ -268,6 +315,7 @@ class LLMService:
                 private_base_url = (
                     settings.PRIVATE_LLM_BASE_URL or "http://localhost:11434/v1"
                 )
+                private_api_key = LLMService._get_api_key("private", creds=creds)
                 private_default_model = settings.PRIVATE_LLM_MODEL
 
             validated_private_url = LLMService._validate_base_url(private_base_url)
@@ -280,12 +328,13 @@ class LLMService:
                 else effective_model.strip()
             )
             if resolved_model.lower() in ("private", "default", ""):
-                resolved_model = private_default_model or "llama3.2"
+                fallback_models = parse_model_ids(private_default_model)
+                resolved_model = fallback_models[0] if fallback_models else "llama3.2"
 
             return ChatOpenAI(
                 model=resolved_model,
                 streaming=streaming,
-                api_key=api_key,
+                api_key=private_api_key,
                 base_url=validated_private_url,
                 **kwargs,
             )

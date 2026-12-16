@@ -150,9 +150,12 @@ def decrypt_secret(ciphertext: str) -> str:
 
 
 def mask_secret(secret: Optional[str]) -> Optional[str]:
-    """Return a masked preview of a secret (e.g. ``sk-p...9a1b``) or None."""
+    """Return an irreversible first-and-last character preview (e.g. ``s••••••••9``)."""
     if not secret:
         return None
-    if len(secret) <= 8:
-        return "*" * max(4, len(secret))
-    return f"{secret[:4]}...{secret[-4:]}"
+    trimmed = secret.strip()
+    if not trimmed:
+        return None
+    if len(trimmed) < 6:
+        return "••••••••"
+    return f"{trimmed[0]}••••••••{trimmed[-1]}"

@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import json
 import logging
 import socket
 import time
@@ -23,6 +24,7 @@ from app.schemas.org_config import (
     OrgAIConfigTestRequest,
     OrgAIConfigTestResponse,
     OrgAIConfigUpdate,
+    OrgCustomEndpointResponse,
     SandboxUsageSchema,
     validate_endpoint_url,
     validate_ip_address,
@@ -30,15 +32,18 @@ from app.schemas.org_config import (
 
 logger = logging.getLogger(__name__)
 
-_SECRET_FIELD_MAP: Tuple[Tuple[str, str], ...] = (
-    ("openai_api_key", "openai_api_key_encrypted"),
-    ("anthropic_api_key", "anthropic_api_key_encrypted"),
-    ("xai_api_key", "xai_api_key_encrypted"),
-    ("private_llm_api_key", "private_llm_api_key_encrypted"),
+_SECRET_FIELD_MAP: Tuple[Tuple[str, str, str], ...] = (
+    ("openai_api_key", "openai_api_key_encrypted", "openai_api_key_mask"),
+    ("anthropic_api_key", "anthropic_api_key_encrypted", "anthropic_api_key_mask"),
+    ("xai_api_key", "xai_api_key_encrypted", "xai_api_key_mask"),
+    ("private_llm_api_key", "private_llm_api_key_encrypted", "private_llm_api_key_mask"),
 )
 
 _PLAIN_FIELD_NAMES: Tuple[str, ...] = (
+    "openai_model",
     "anthropic_base_url",
+    "anthropic_model",
+    "xai_model",
     "private_llm_base_url",
     "private_llm_model",
     "embedding_provider",
@@ -46,6 +51,100 @@ _PLAIN_FIELD_NAMES: Tuple[str, ...] = (
     "private_embedding_model",
     "default_model",
 )
+
+
+def _dedupe_models(items: list[str]) -> list[str]:
+    """Trim and deduplicate model IDs while preserving order."""
+    seen: set[str] = set()
+    models: list[str] = []
+    for item in items:
+        cleaned = item.strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            models.append(cleaned)
+    return models
+
+
+def parse_model_ids(raw: Optional[str]) -> list[str]:
+    """Split comma/newline-delimited model IDs into deduplicated trimmed strings."""
+    if not raw:
+        return []
+    return _dedupe_models(raw.replace("\n", ",").split(","))
+
+
+def _normalize_model_list(raw_models: object) -> list[str]:
+    """Normalize a stored list or delimited string of model IDs."""
+    if isinstance(raw_models, list):
+        return _dedupe_models([item for item in raw_models if isinstance(item, str)])
+    if isinstance(raw_models, str):
+        return parse_model_ids(raw_models)
+    return []
+
+
+def _read_stored_custom_endpoints(config: Optional[OrganizationAIConfig]) -> list[dict]:
+    """Read custom endpoints from ``custom_endpoints_json`` or legacy ``private_llm_*`` columns."""
+    if config is None:
+        return []
+
+    if config.custom_endpoints_json is not None:
+        try:
+            parsed = json.loads(config.custom_endpoints_json)
+        except (TypeError, ValueError):
+            logger.warning("Failed to parse stored custom_endpoints_json")
+            return []
+        if not isinstance(parsed, list):
+            return []
+
+        endpoints: list[dict] = []
+        for item in parsed:
+            if not isinstance(item, dict):
+                continue
+            ep_id = str(item.get("id") or "").strip()
+            base_url = str(item.get("base_url") or "").strip()
+            models = _normalize_model_list(item.get("models"))
+            if not ep_id or not base_url or not models:
+                continue
+            raw_name = item.get("name")
+            name = str(raw_name).strip() or None if raw_name is not None else None
+            endpoints.append(
+                {
+                    "id": ep_id,
+                    "name": name,
+                    "base_url": base_url,
+                    "api_key_encrypted": item.get("api_key_encrypted") or None,
+                    "api_key_mask": item.get("api_key_mask") or None,
+                    "models": models,
+                }
+            )
+        return endpoints
+
+    if config.private_llm_base_url and config.private_llm_model:
+        models = parse_model_ids(config.private_llm_model)
+        if not models:
+            return []
+        return [
+            {
+                "id": "default",
+                "name": "Custom Endpoint",
+                "base_url": config.private_llm_base_url,
+                "api_key_encrypted": config.private_llm_api_key_encrypted,
+                "api_key_mask": config.private_llm_api_key_mask,
+                "models": models,
+            }
+        ]
+
+    return []
+
+
+@dataclass(frozen=True)
+class ResolvedCustomEndpoint:
+    """Resolved runtime credentials and models for a custom/private endpoint."""
+
+    id: str
+    name: Optional[str]
+    base_url: str
+    api_key: Optional[str]
+    models: Tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -56,13 +155,17 @@ class OrgResolvedCredentials:
     is_sandbox: bool
 
     openai_api_key: Optional[str] = None
+    openai_model: Optional[str] = None
     anthropic_api_key: Optional[str] = None
     anthropic_base_url: Optional[str] = None
+    anthropic_model: Optional[str] = None
     xai_api_key: Optional[str] = None
+    xai_model: Optional[str] = None
 
     private_llm_base_url: Optional[str] = None
     private_llm_api_key: Optional[str] = None
     private_llm_model: Optional[str] = None
+    custom_endpoints: Tuple[ResolvedCustomEndpoint, ...] = ()
 
     embedding_provider: Literal["openai", "private"] = "openai"
     embedding_openai_api_key: Optional[str] = None
@@ -92,6 +195,27 @@ def _redact_secret(text: str, secret: Optional[str]) -> str:
     return text
 
 
+def redact_credentials(
+    text: str,
+    creds: Optional[OrgResolvedCredentials],
+) -> str:
+    """Scrub all active organization or platform API keys from an outbound error string."""
+    if not text or creds is None:
+        return text
+    sanitized = text
+    for secret in (
+        creds.openai_api_key,
+        creds.anthropic_api_key,
+        creds.xai_api_key,
+        creds.private_llm_api_key,
+        creds.embedding_openai_api_key,
+        creds.private_embedding_api_key,
+        *(ep.api_key for ep in creds.custom_endpoints),
+    ):
+        sanitized = _redact_secret(sanitized, secret)
+    return sanitized
+
+
 def get_org_ai_config(db: Session, org_id: str) -> Optional[OrganizationAIConfig]:
     """Return the OrganizationAIConfig row for ``org_id``, if any."""
     return (
@@ -111,6 +235,7 @@ def _has_byok_or_private(config: Optional[OrganizationAIConfig]) -> bool:
             bool(config.anthropic_api_key_encrypted),
             bool(config.xai_api_key_encrypted),
             bool(config.private_llm_base_url and config.private_llm_model),
+            bool(_read_stored_custom_endpoints(config)),
         )
     )
 
@@ -147,6 +272,30 @@ def resolve_org_credentials(db: Session, org_id: str) -> OrgResolvedCredentials:
     xai_key = _safe_decrypt(config.xai_api_key_encrypted)
     private_llm_key = _safe_decrypt(config.private_llm_api_key_encrypted)
 
+    stored_endpoints = _read_stored_custom_endpoints(config)
+    resolved_endpoints = tuple(
+        ResolvedCustomEndpoint(
+            id=ep["id"],
+            name=ep["name"],
+            base_url=ep["base_url"],
+            api_key=_safe_decrypt(ep.get("api_key_encrypted")) or "local",
+            models=tuple(ep["models"]),
+        )
+        for ep in stored_endpoints
+    )
+    first_ep = resolved_endpoints[0] if resolved_endpoints else None
+    effective_private_url = (
+        first_ep.base_url if first_ep is not None else config.private_llm_base_url
+    )
+    effective_private_key = (
+        first_ep.api_key
+        if first_ep is not None
+        else (private_llm_key or ("local" if config.private_llm_base_url else None))
+    )
+    effective_private_model = (
+        ", ".join(first_ep.models) if first_ep is not None else config.private_llm_model
+    )
+
     use_private_embed = config.embedding_provider == "private" or (
         bool(config.private_embedding_base_url)
         and config.embedding_provider != "openai"
@@ -155,12 +304,8 @@ def resolve_org_credentials(db: Session, org_id: str) -> OrgResolvedCredentials:
     if use_private_embed:
         emb_provider: Literal["openai", "private"] = "private"
         emb_openai_key: Optional[str] = None
-        emb_private_url = (
-            config.private_embedding_base_url or config.private_llm_base_url
-        )
-        emb_private_key = (
-            private_llm_key or ("local" if emb_private_url else None)
-        )
+        emb_private_url = config.private_embedding_base_url or effective_private_url
+        emb_private_key = effective_private_key or ("local" if emb_private_url else None)
         emb_private_model = (
             config.private_embedding_model or settings.PRIVATE_EMBEDDING_MODEL
         )
@@ -177,14 +322,16 @@ def resolve_org_credentials(db: Session, org_id: str) -> OrgResolvedCredentials:
         org_id=org_id,
         is_sandbox=False,
         openai_api_key=openai_key,
+        openai_model=config.openai_model,
         anthropic_api_key=anthropic_key,
         anthropic_base_url=config.anthropic_base_url,
+        anthropic_model=config.anthropic_model,
         xai_api_key=xai_key,
-        private_llm_base_url=config.private_llm_base_url,
-        private_llm_api_key=(
-            private_llm_key or ("local" if config.private_llm_base_url else None)
-        ),
-        private_llm_model=config.private_llm_model,
+        xai_model=config.xai_model,
+        private_llm_base_url=effective_private_url,
+        private_llm_api_key=effective_private_key,
+        private_llm_model=effective_private_model,
+        custom_endpoints=resolved_endpoints,
         embedding_provider=emb_provider,
         embedding_openai_api_key=emb_openai_key,
         private_embedding_base_url=emb_private_url,
@@ -196,14 +343,16 @@ def resolve_org_credentials(db: Session, org_id: str) -> OrgResolvedCredentials:
 
 def _apply_tri_state_secret(
     record: OrganizationAIConfig,
-    column_name: str,
+    encrypted_column: str,
+    mask_column: str,
     value: Optional[str],
 ) -> None:
-    """Apply tri-state secret update: None=keep, ''=clear, non-empty=encrypt."""
+    """Apply tri-state secret update: None=keep, ''=clear, non-empty=encrypt + write-only mask."""
     if value is None:
         return
     trimmed = value.strip()
-    setattr(record, column_name, encrypt_secret(trimmed) if trimmed else None)
+    setattr(record, encrypted_column, encrypt_secret(trimmed) if trimmed else None)
+    setattr(record, mask_column, mask_secret(trimmed) if trimmed else None)
 
 
 def _apply_tri_state_string(
@@ -226,15 +375,62 @@ def upsert_org_ai_config(
 ) -> OrganizationAIConfig:
     """Create or update an organization's encrypted AI config using tri-state semantics."""
     record = get_org_ai_config(db, org_id)
+    prev_custom_endpoints = (
+        {ep["id"]: ep for ep in _read_stored_custom_endpoints(record)}
+        if record is not None
+        else {}
+    )
     if record is None:
         record = OrganizationAIConfig(org_id=org_id)
         db.add(record)
 
-    for input_field, column_name in _SECRET_FIELD_MAP:
-        _apply_tri_state_secret(record, column_name, getattr(payload, input_field))
+    for input_field, encrypted_column, mask_column in _SECRET_FIELD_MAP:
+        _apply_tri_state_secret(
+            record,
+            encrypted_column,
+            mask_column,
+            getattr(payload, input_field),
+        )
 
     for field_name in _PLAIN_FIELD_NAMES:
         _apply_tri_state_string(record, field_name, getattr(payload, field_name))
+
+    if payload.custom_endpoints is not None:
+        existing_by_id = prev_custom_endpoints
+        serialized_endpoints: list[dict] = []
+        for ep in payload.custom_endpoints:
+            prev = existing_by_id.get(ep.id)
+            if ep.api_key is None:
+                encrypted_key = prev.get("api_key_encrypted") if prev else None
+                masked_key = prev.get("api_key_mask") if prev else None
+            else:
+                trimmed_key = ep.api_key.strip()
+                encrypted_key = encrypt_secret(trimmed_key) if trimmed_key else None
+                masked_key = mask_secret(trimmed_key) if trimmed_key else None
+
+            serialized_endpoints.append(
+                {
+                    "id": ep.id,
+                    "name": ep.name,
+                    "base_url": ep.base_url,
+                    "api_key_encrypted": encrypted_key,
+                    "api_key_mask": masked_key,
+                    "models": list(ep.models),
+                }
+            )
+
+        record.custom_endpoints_json = json.dumps(serialized_endpoints)
+        if serialized_endpoints:
+            first = serialized_endpoints[0]
+            record.private_llm_base_url = first["base_url"]
+            record.private_llm_api_key_encrypted = first["api_key_encrypted"]
+            record.private_llm_api_key_mask = first["api_key_mask"]
+            record.private_llm_model = ", ".join(first["models"])
+        else:
+            record.private_llm_base_url = None
+            record.private_llm_api_key_encrypted = None
+            record.private_llm_api_key_mask = None
+            record.private_llm_model = None
 
     record.updated_by = user_id
     db.commit()
@@ -281,10 +477,11 @@ def build_org_config_response(
             sandbox_usage=usage,
         )
 
-    openai_plain = _safe_decrypt(config.openai_api_key_encrypted)
-    anthropic_plain = _safe_decrypt(config.anthropic_api_key_encrypted)
-    xai_plain = _safe_decrypt(config.xai_api_key_encrypted)
-    private_plain = _safe_decrypt(config.private_llm_api_key_encrypted)
+    has_openai = bool(config.openai_api_key_encrypted)
+    has_anthropic = bool(config.anthropic_api_key_encrypted)
+    has_xai = bool(config.xai_api_key_encrypted)
+    has_private_key = bool(config.private_llm_api_key_encrypted)
+    stored_endpoints = _read_stored_custom_endpoints(config)
 
     emb_provider: Optional[Literal["openai", "private"]] = None
     if config.embedding_provider in ("openai", "private"):
@@ -301,34 +498,66 @@ def build_org_config_response(
         )
     else:
         available_providers = AvailableProvidersSchema(
-            openai=bool(openai_plain),
-            anthropic=bool(anthropic_plain),
-            xai=bool(xai_plain),
-            private=bool(config.private_llm_base_url and config.private_llm_model),
+            openai=has_openai,
+            anthropic=has_anthropic,
+            xai=has_xai,
+            private=bool(stored_endpoints),
             private_embedding=emb_provider == "private"
-            and bool(config.private_embedding_base_url or config.private_llm_base_url),
+            and bool(
+                config.private_embedding_base_url
+                or config.private_llm_base_url
+                or stored_endpoints
+            ),
         )
+
+    def _public_mask(stored_mask: Optional[str], present: bool) -> Optional[str]:
+        if not include_masks or not present:
+            return None
+        if not stored_mask:
+            return "••••••••"
+        # Enforce strict first-and-last character format even on pre-existing rows
+        if "..." in stored_mask and len(stored_mask) >= 3:
+            return f"{stored_mask[0]}••••••••{stored_mask[-1]}"
+        return stored_mask
+
+    custom_endpoint_responses = [
+        OrgCustomEndpointResponse(
+            id=ep["id"],
+            name=ep.get("name"),
+            base_url=ep["base_url"],
+            models=list(ep["models"]),
+            has_api_key=bool(ep.get("api_key_encrypted")),
+            api_key_masked=_public_mask(
+                ep.get("api_key_mask"), bool(ep.get("api_key_encrypted"))
+            ),
+        )
+        for ep in stored_endpoints
+    ]
 
     return OrgAIConfigResponse(
         org_id=org_id,
         is_admin=resolved_is_admin,
         is_sandbox=is_sandbox,
         available_providers=available_providers,
-        has_openai_key=bool(openai_plain),
-        openai_api_key_masked=mask_secret(openai_plain) if include_masks else None,
-        has_anthropic_key=bool(anthropic_plain),
-        anthropic_api_key_masked=(
-            mask_secret(anthropic_plain) if include_masks else None
+        has_openai_key=has_openai,
+        openai_api_key_masked=_public_mask(config.openai_api_key_mask, has_openai),
+        openai_model=config.openai_model,
+        has_anthropic_key=has_anthropic,
+        anthropic_api_key_masked=_public_mask(
+            config.anthropic_api_key_mask, has_anthropic
         ),
         anthropic_base_url=config.anthropic_base_url,
-        has_xai_key=bool(xai_plain),
-        xai_api_key_masked=mask_secret(xai_plain) if include_masks else None,
-        has_private_llm_key=bool(private_plain),
-        private_llm_api_key_masked=(
-            mask_secret(private_plain) if include_masks else None
+        anthropic_model=config.anthropic_model,
+        has_xai_key=has_xai,
+        xai_api_key_masked=_public_mask(config.xai_api_key_mask, has_xai),
+        xai_model=config.xai_model,
+        has_private_llm_key=has_private_key,
+        private_llm_api_key_masked=_public_mask(
+            config.private_llm_api_key_mask, has_private_key
         ),
         private_llm_base_url=config.private_llm_base_url,
         private_llm_model=config.private_llm_model,
+        custom_endpoints=custom_endpoint_responses,
         embedding_provider=emb_provider,
         private_embedding_base_url=config.private_embedding_base_url,
         private_embedding_model=config.private_embedding_model,
@@ -346,34 +575,99 @@ def _resolve_test_inputs(
     """Resolve ``(api_key, base_url, model)`` for connection testing without platform fallbacks."""
     override_key = payload.api_key.strip() if payload.api_key and payload.api_key.strip() else None
     override_url = payload.base_url.rstrip("/") if payload.base_url else None
-    override_model = payload.model.strip() if payload.model and payload.model.strip() else None
+    override_model_list = parse_model_ids(payload.model)
+    override_model = override_model_list[0] if override_model_list else None
 
     if payload.provider == "openai":
         saved_key = _safe_decrypt(config.openai_api_key_encrypted) if config else None
-        return override_key or saved_key, override_url or "https://api.openai.com/v1", override_model
+        saved_models = parse_model_ids(config.openai_model) if config else []
+        return (
+            override_key or saved_key,
+            override_url or "https://api.openai.com/v1",
+            override_model or (saved_models[0] if saved_models else None),
+        )
 
     if payload.provider == "anthropic":
         saved_key = _safe_decrypt(config.anthropic_api_key_encrypted) if config else None
         saved_url = config.anthropic_base_url.rstrip("/") if config and config.anthropic_base_url else None
-        return override_key or saved_key, override_url or saved_url or "https://api.anthropic.com", override_model
+        saved_models = parse_model_ids(config.anthropic_model) if config else []
+        return (
+            override_key or saved_key,
+            override_url or saved_url or "https://api.anthropic.com",
+            override_model or (saved_models[0] if saved_models else None),
+        )
 
     if payload.provider == "xai":
         saved_key = _safe_decrypt(config.xai_api_key_encrypted) if config else None
-        return override_key or saved_key, override_url or "https://api.x.ai/v1", override_model
+        saved_models = parse_model_ids(config.xai_model) if config else []
+        return (
+            override_key or saved_key,
+            override_url or "https://api.x.ai/v1",
+            override_model or (saved_models[0] if saved_models else None),
+        )
 
     if payload.provider == "private":
-        saved_key = _safe_decrypt(config.private_llm_api_key_encrypted) if config else None
-        saved_url = config.private_llm_base_url.rstrip("/") if config and config.private_llm_base_url else None
-        saved_model = config.private_llm_model if config else None
-        return override_key or saved_key, override_url or saved_url, override_model or saved_model
+        stored_endpoints = _read_stored_custom_endpoints(config)
+        if payload.endpoint_id:
+            matched_ep = next(
+                (ep for ep in stored_endpoints if ep["id"] == payload.endpoint_id),
+                None,
+            )
+            saved_key = (
+                _safe_decrypt(matched_ep.get("api_key_encrypted"))
+                if matched_ep
+                else None
+            )
+            saved_url = (
+                matched_ep["base_url"].rstrip("/")
+                if matched_ep and matched_ep.get("base_url")
+                else None
+            )
+            saved_models = list(matched_ep["models"]) if matched_ep else []
+        elif stored_endpoints:
+            first_ep = stored_endpoints[0]
+            saved_key = _safe_decrypt(first_ep.get("api_key_encrypted"))
+            saved_url = first_ep["base_url"].rstrip("/")
+            saved_models = list(first_ep["models"])
+        else:
+            saved_key = (
+                _safe_decrypt(config.private_llm_api_key_encrypted)
+                if config
+                else None
+            )
+            saved_url = (
+                config.private_llm_base_url.rstrip("/")
+                if config and config.private_llm_base_url
+                else None
+            )
+            saved_models = parse_model_ids(config.private_llm_model) if config else []
+        return (
+            override_key or saved_key,
+            override_url or saved_url,
+            override_model or (saved_models[0] if saved_models else None),
+        )
 
     # private_embedding
-    saved_key = _safe_decrypt(config.private_llm_api_key_encrypted) if config else None
-    saved_url = (
-        (config.private_embedding_base_url or config.private_llm_base_url).rstrip("/")
-        if config and (config.private_embedding_base_url or config.private_llm_base_url)
-        else None
+    stored_endpoints = _read_stored_custom_endpoints(config)
+    fallback_ep = stored_endpoints[0] if stored_endpoints else None
+    saved_key = (
+        _safe_decrypt(config.private_llm_api_key_encrypted)
+        if config and config.private_llm_api_key_encrypted
+        else (
+            _safe_decrypt(fallback_ep.get("api_key_encrypted"))
+            if fallback_ep
+            else None
+        )
     )
+    fallback_private_url = (
+        config.private_llm_base_url
+        if config and config.private_llm_base_url
+        else (fallback_ep["base_url"] if fallback_ep else None)
+    )
+    raw_emb_url = (
+        config.private_embedding_base_url if config else None
+    ) or fallback_private_url
+    saved_url = raw_emb_url.rstrip("/") if raw_emb_url else None
     saved_model = config.private_embedding_model if config else None
     return override_key or saved_key, override_url or saved_url, override_model or saved_model
 
@@ -392,33 +686,98 @@ async def verify_org_ai_update_before_save(
         trimmed = incoming.strip()
         return trimmed or None
 
-    next_private_url = _next_plain(
-        payload.private_llm_base_url,
-        existing.private_llm_base_url if existing else None,
-    )
-    next_private_model = _next_plain(
-        payload.private_llm_model,
-        existing.private_llm_model if existing else None,
-    )
-    if next_private_url and not next_private_model:
-        raise InvalidInputError(
-            "Private LLM Model ID is required whenever a Private Base URL is set."
+    if payload.custom_endpoints is not None:
+        seen_endpoint_ids: set[str] = set()
+        seen_models: dict[str, str] = {}
+        for ep in payload.custom_endpoints:
+            if ep.id in seen_endpoint_ids:
+                raise InvalidInputError(
+                    f"Duplicate custom endpoint ID '{ep.id}'."
+                )
+            seen_endpoint_ids.add(ep.id)
+            ep_label = ep.name or ep.id
+            for model_id in ep.models:
+                model_key = model_id.lower()
+                if model_key in seen_models:
+                    raise InvalidInputError(
+                        f"Duplicate model ID '{model_id}' across custom endpoints ('{seen_models[model_key]}' and '{ep_label}'). Each model ID must be unique."
+                    )
+                seen_models[model_key] = ep_label
+
+        next_private_url = (
+            payload.custom_endpoints[0].base_url if payload.custom_endpoints else None
         )
-    if next_private_model and not next_private_url:
-        raise InvalidInputError(
-            "Private LLM Base URL is required whenever a Private Model ID is set."
+        next_private_model = (
+            ", ".join(payload.custom_endpoints[0].models)
+            if payload.custom_endpoints
+            else None
         )
+    else:
+        next_private_url = _next_plain(
+            payload.private_llm_base_url,
+            existing.private_llm_base_url if existing else None,
+        )
+        next_private_model = _next_plain(
+            payload.private_llm_model,
+            existing.private_llm_model if existing else None,
+        )
+        if next_private_url and not next_private_model:
+            raise InvalidInputError(
+                "Model ID is required whenever a Custom Endpoint Base URL is set."
+            )
+        if next_private_model and not next_private_url:
+            raise InvalidInputError(
+                "Base URL is required whenever a Custom Endpoint Model ID is set."
+            )
 
     checks: list[OrgAIConfigTestRequest] = []
 
-    if payload.openai_api_key and payload.openai_api_key.strip():
+    openai_model_changed = (
+        payload.openai_model is not None
+        and payload.openai_model.strip()
+        != ((existing.openai_model or "") if existing else "")
+        and bool(payload.openai_model.strip())
+    )
+    has_active_openai_key = bool(
+        (payload.openai_api_key and payload.openai_api_key.strip())
+        or (
+            existing
+            and existing.openai_api_key_encrypted
+            and payload.openai_api_key != ""
+        )
+    )
+    if (payload.openai_api_key and payload.openai_api_key.strip()) or (
+        openai_model_changed and has_active_openai_key
+    ):
         checks.append(
             OrgAIConfigTestRequest(
                 provider="openai",
-                api_key=payload.openai_api_key.strip(),
+                api_key=(
+                    payload.openai_api_key.strip()
+                    if payload.openai_api_key and payload.openai_api_key.strip()
+                    else None
+                ),
+                model=_next_plain(
+                    payload.openai_model,
+                    existing.openai_model if existing else None,
+                ),
             )
         )
 
+    anthropic_model_changed = (
+        payload.anthropic_model is not None
+        and payload.anthropic_model.strip()
+        != ((existing.anthropic_model or "") if existing else "")
+        and bool(payload.anthropic_model.strip())
+    )
+    has_active_anthropic_key = bool(
+        (payload.anthropic_api_key and payload.anthropic_api_key.strip())
+        or (
+            existing
+            and existing.anthropic_api_key_encrypted
+            and payload.anthropic_api_key != ""
+        )
+    )
     anthropic_changed = bool(
         (payload.anthropic_api_key and payload.anthropic_api_key.strip())
         or (
@@ -427,6 +786,7 @@ async def verify_org_ai_update_before_save(
             != ((existing.anthropic_base_url or "") if existing else "")
             and payload.anthropic_base_url.strip()
         )
+        or (anthropic_model_changed and has_active_anthropic_key)
     )
     if anthropic_changed:
         checks.append(
@@ -441,47 +801,98 @@ async def verify_org_ai_update_before_save(
                     payload.anthropic_base_url,
                     existing.anthropic_base_url if existing else None,
                 ),
+                model=_next_plain(
+                    payload.anthropic_model,
+                    existing.anthropic_model if existing else None,
+                ),
             )
         )
 
-    if payload.xai_api_key and payload.xai_api_key.strip():
+    xai_model_changed = (
+        payload.xai_model is not None
+        and payload.xai_model.strip()
+        != ((existing.xai_model or "") if existing else "")
+        and bool(payload.xai_model.strip())
+    )
+    has_active_xai_key = bool(
+        (payload.xai_api_key and payload.xai_api_key.strip())
+        or (existing and existing.xai_api_key_encrypted and payload.xai_api_key != "")
+    )
+    if (payload.xai_api_key and payload.xai_api_key.strip()) or (
+        xai_model_changed and has_active_xai_key
+    ):
         checks.append(
             OrgAIConfigTestRequest(
                 provider="xai",
-                api_key=payload.xai_api_key.strip(),
+                api_key=(
+                    payload.xai_api_key.strip()
+                    if payload.xai_api_key and payload.xai_api_key.strip()
+                    else None
+                ),
+                model=_next_plain(
+                    payload.xai_model,
+                    existing.xai_model if existing else None,
+                ),
             )
         )
 
-    private_changed = bool(
-        next_private_url
-        and next_private_model
-        and (
-            (payload.private_llm_api_key and payload.private_llm_api_key.strip())
-            or (
-                payload.private_llm_base_url is not None
-                and payload.private_llm_base_url.strip()
-                != ((existing.private_llm_base_url or "") if existing else "")
+    if payload.custom_endpoints is not None:
+        existing_endpoints = {
+            ep["id"]: ep for ep in _read_stored_custom_endpoints(existing)
+        }
+        for ep in payload.custom_endpoints:
+            prev = existing_endpoints.get(ep.id)
+            ep_changed = (
+                prev is None
+                or bool(ep.api_key and ep.api_key.strip())
+                or ep.base_url.rstrip("/") != prev["base_url"].rstrip("/")
+                or ep.models != prev["models"]
             )
-            or (
-                payload.private_llm_model is not None
-                and payload.private_llm_model.strip()
-                != ((existing.private_llm_model or "") if existing else "")
+            if ep_changed:
+                checks.append(
+                    OrgAIConfigTestRequest(
+                        provider="private",
+                        endpoint_id=ep.id,
+                        api_key=(
+                            ep.api_key.strip()
+                            if ep.api_key and ep.api_key.strip()
+                            else None
+                        ),
+                        base_url=ep.base_url,
+                        model=ep.models[0],
+                    )
+                )
+    else:
+        private_changed = bool(
+            next_private_url
+            and next_private_model
+            and (
+                (payload.private_llm_api_key and payload.private_llm_api_key.strip())
+                or (
+                    payload.private_llm_base_url is not None
+                    and payload.private_llm_base_url.strip()
+                    != ((existing.private_llm_base_url or "") if existing else "")
+                )
+                or (
+                    payload.private_llm_model is not None
+                    and payload.private_llm_model.strip()
+                    != ((existing.private_llm_model or "") if existing else "")
+                )
             )
         )
-    )
-    if private_changed:
-        checks.append(
-            OrgAIConfigTestRequest(
-                provider="private",
-                api_key=(
-                    payload.private_llm_api_key.strip()
-                    if payload.private_llm_api_key and payload.private_llm_api_key.strip()
-                    else None
-                ),
-                base_url=next_private_url,
-                model=next_private_model,
+        if private_changed:
+            checks.append(
+                OrgAIConfigTestRequest(
+                    provider="private",
+                    api_key=(
+                        payload.private_llm_api_key.strip()
+                        if payload.private_llm_api_key and payload.private_llm_api_key.strip()
+                        else None
+                    ),
+                    base_url=next_private_url,
+                    model=next_private_model,
+                )
             )
-        )
 
     next_emb_provider = (
         payload.embedding_provider
@@ -519,14 +930,22 @@ async def verify_org_ai_update_before_save(
             raise InvalidInputError(
                 "Private Embedding Base URL is required when Private Embeddings are enabled."
             )
+        first_ep_key = (
+            payload.custom_endpoints[0].api_key.strip()
+            if payload.custom_endpoints
+            and payload.custom_endpoints[0].api_key
+            and payload.custom_endpoints[0].api_key.strip()
+            else None
+        )
+        emb_api_key = (
+            payload.private_llm_api_key.strip()
+            if payload.private_llm_api_key and payload.private_llm_api_key.strip()
+            else first_ep_key
+        )
         checks.append(
             OrgAIConfigTestRequest(
                 provider="private_embedding",
-                api_key=(
-                    payload.private_llm_api_key.strip()
-                    if payload.private_llm_api_key and payload.private_llm_api_key.strip()
-                    else None
-                ),
+                api_key=emb_api_key,
                 base_url=target_emb_url,
                 model=next_emb_model,
             )
