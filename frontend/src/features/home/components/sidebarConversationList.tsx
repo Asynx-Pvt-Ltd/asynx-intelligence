@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { cn } from '@/src/lib/utils';
 import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
@@ -59,17 +60,17 @@ export default function SidebarConversationList({
 
 	if (groups.length === 0) {
 		return (
-			<p className="px-2 py-8 text-[12px] text-sidebar-foreground/60 text-center">
-				{search ? 'No matching threads' : 'No conversations yet'}
+			<p className="px-2 py-10 text-[12px] text-sidebar-foreground/55 text-center">
+				{search ? 'No matches' : 'No threads yet'}
 			</p>
 		);
 	}
 
 	return (
-		<div className="space-y-4">
+		<div className="space-y-5">
 			{groups.map((group) => (
 				<div key={group.label}>
-					<div className="mb-1 px-2 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/50">
+					<div className="mb-1.5 px-2.5 text-[10px] font-semibold uppercase tracking-widest text-sidebar-foreground/45">
 						{group.label}
 					</div>
 
@@ -98,11 +99,16 @@ export default function SidebarConversationList({
 										'transition-colors duration-150',
 										isActive
 											? 'bg-sidebar-accent text-sidebar-foreground-active font-medium'
-											: 'text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground-active',
+											: 'text-sidebar-foreground hover:bg-sidebar-accent/75 hover:text-sidebar-foreground-active',
 									)}
 								>
 									{isActive && (
-										<span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary" />
+										<motion.span
+											initial={{ opacity: 0, scaleY: 0.4 }}
+											animate={{ opacity: 1, scaleY: 1 }}
+											transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+											className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-0.5 rounded-r-full bg-sidebar-primary"
+										/>
 									)}
 									<span className="line-clamp-1 flex-1 text-left pl-0.5">
 										{chat.title || 'Untitled Thread'}

@@ -101,7 +101,7 @@ export default function UserMessage({
 						{attachedFiles!.map((file, idx) => (
 							<div
 								key={`${file.file_id}-${idx}`}
-								className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 py-1 text-[11.5px] font-medium text-foreground shadow-xs"
+								className="inline-flex items-center gap-1.5 rounded-full bg-muted/65 px-2.5 py-1 text-[11.5px] font-medium text-muted-foreground"
 							>
 								<FileText className="h-3.5 w-3.5 text-primary shrink-0" />
 								<span className="max-w-48 truncate">{file.file_name}</span>
@@ -130,7 +130,7 @@ export default function UserMessage({
 						<div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
 							<span className="text-[11.5px] text-muted-foreground">
 								{hasFiles
-									? 'Attached PDFs remain in context · Later turns will be replaced.'
+									? 'Attached files remain in context · Later turns will be replaced.'
 									: 'Later turns will be replaced.'}
 							</span>
 
@@ -185,9 +185,8 @@ export default function UserMessage({
 						<div
 							className={cn(
 								'rounded-2xl rounded-br-sm',
-								'bg-chat-user border border-chat-user-border',
-								'px-4 py-3',
-								'shadow-xs',
+								'bg-chat-user/85',
+								'px-4 py-2.5',
 							)}
 						>
 							<p className="whitespace-pre-wrap text-[14.5px] leading-relaxed text-chat-user-text">

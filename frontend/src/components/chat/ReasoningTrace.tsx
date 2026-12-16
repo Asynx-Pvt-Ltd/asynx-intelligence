@@ -12,7 +12,7 @@ interface ReasoningTraceProps {
 }
 
 /**
- * Collapsible Claude-grade disclosure block for model reasoning traces.
+ * Minimal hairline-guided disclosure for model reasoning traces without boxy card chrome.
  */
 export default function ReasoningTrace({
 	content,
@@ -42,15 +42,15 @@ export default function ReasoningTrace({
 		: `Thought process${durationLabel}`;
 
 	return (
-		<div className="rounded-xl border border-border/80 bg-card/60 overflow-hidden">
+		<div className="py-0.5">
 			<button
 				type="button"
 				onClick={() => setIsOpen((v) => !v)}
 				aria-expanded={isOpen}
 				className={cn(
-					'flex w-full items-center justify-between gap-2 px-3.5 py-2 text-left cursor-pointer',
+					'inline-flex items-center gap-2 rounded-lg px-2 py-1 -ml-2 text-left cursor-pointer',
 					'text-[12px] font-medium text-muted-foreground hover:text-foreground',
-					'hover:bg-muted/40 transition-colors duration-150',
+					'hover:bg-muted/50 transition-colors duration-150',
 				)}
 			>
 				<span className="flex items-center gap-2 min-w-0">
@@ -60,14 +60,14 @@ export default function ReasoningTrace({
 							<span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
 						</span>
 					) : (
-						<span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/50 shrink-0" />
+						<span className="h-1.5 w-1.5 rounded-full bg-muted-foreground/45 shrink-0" />
 					)}
 					<span className="truncate tabular-nums">{label}</span>
 				</span>
 
 				<ChevronRight
 					className={cn(
-						'h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform duration-150',
+						'h-3.5 w-3.5 shrink-0 text-muted-foreground/60 transition-transform duration-150',
 						isOpen && 'rotate-90',
 					)}
 				/>
@@ -80,9 +80,9 @@ export default function ReasoningTrace({
 						animate={{ height: 'auto', opacity: 1 }}
 						exit={{ height: 0, opacity: 0 }}
 						transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-						className="overflow-hidden border-t border-border/70"
+						className="overflow-hidden mt-1.5 ml-1 border-l border-border/80 pl-3.5"
 					>
-						<div className="max-h-72 overflow-y-auto px-3.5 py-3 text-[12.5px] leading-relaxed text-muted-foreground whitespace-pre-wrap scrollbar-thin">
+						<div className="max-h-72 overflow-y-auto py-1 text-[12.5px] leading-relaxed text-muted-foreground/90 whitespace-pre-wrap scrollbar-thin">
 							{trimmed || 'Preparing reasoning trace…'}
 						</div>
 					</motion.div>

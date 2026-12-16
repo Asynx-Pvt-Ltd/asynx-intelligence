@@ -1,6 +1,7 @@
 'use client';
 
 import { useOrganization } from '@clerk/nextjs';
+import { motion } from 'framer-motion';
 import { KeyRound, RotateCcw, Settings2, ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/src/lib/utils';
@@ -35,55 +36,57 @@ export default function QuotaBanner({
 	const isAdmin = isAdminProp ?? membership?.role === 'org:admin';
 
 	return (
-		<div
+		<motion.div
+			initial={{ opacity: 0, y: 4 }}
+			animate={{ opacity: 1, y: 0 }}
+			transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
 			role="alert"
-			className="rounded-xl border border-primary-border bg-primary-subtle/60 px-4 py-3.5"
+			className="rounded-2xl border border-primary-border/60 bg-primary-subtle/45 px-4 py-3.5"
 		>
-			<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+			<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 				<div className="flex items-start gap-3 min-w-0">
-					<div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary-border bg-card text-primary shadow-xs">
+					<div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-primary-border/60 bg-card/90 text-primary">
 						<ShieldAlert className="h-3.5 w-3.5" />
 					</div>
-					<div className="min-w-0 space-y-1">
+					<div className="min-w-0 space-y-0.5">
 						<p className="text-[13px] font-semibold text-foreground">
-							Evaluation Sandbox Limit Reached
+							Sandbox limit reached
 						</p>
 						<p className="text-[12.5px] leading-relaxed text-muted-foreground">
 							{message}
 						</p>
 						{!isAdmin && (
-							<p className="text-[11.5px] leading-relaxed text-muted-foreground">
-								Ask an organization administrator to configure BYOK provider keys
-								in Settings.
+							<p className="text-[11.5px] text-muted-foreground/80">
+								Ask an admin to add BYOK keys.
 							</p>
 						)}
 					</div>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-2 shrink-0 sm:pt-0.5">
+				<div className="flex flex-wrap items-center gap-2 shrink-0">
 					{isAdmin ? (
 						<Link
 							href="/settings#ai-providers"
 							className={cn(
 								'inline-flex h-7.5 items-center gap-1.5 rounded-lg px-2.5',
-								'bg-primary text-[12px] font-medium text-primary-foreground shadow-xs',
+								'bg-primary text-[12px] font-medium text-primary-foreground',
 								'hover:bg-primary/90 transition-colors duration-150',
 							)}
 						>
 							<KeyRound className="h-3.5 w-3.5" />
-							<span>Configure API Keys</span>
+							<span>Add API keys</span>
 						</Link>
 					) : (
 						<Link
 							href="/settings#ai-providers"
 							className={cn(
 								'inline-flex h-7.5 items-center gap-1.5 rounded-lg px-2.5',
-								'border border-border bg-card text-[12px] font-medium text-foreground shadow-xs',
+								'border border-border/70 bg-card/85 text-[12px] font-medium text-foreground',
 								'hover:bg-muted transition-colors duration-150',
 							)}
 						>
 							<Settings2 className="h-3.5 w-3.5" />
-							<span>View Quota in Settings</span>
+							<span>Settings</span>
 						</Link>
 					)}
 
@@ -94,7 +97,7 @@ export default function QuotaBanner({
 							disabled={!canRetry}
 							className={cn(
 								'inline-flex h-7.5 items-center gap-1.5 rounded-lg px-2.5 cursor-pointer',
-								'border border-border bg-card text-[12px] font-medium text-foreground shadow-xs',
+								'border border-border/70 bg-card/85 text-[12px] font-medium text-foreground',
 								'hover:bg-muted transition-colors duration-150',
 								'disabled:cursor-not-allowed disabled:opacity-50',
 							)}
@@ -105,6 +108,6 @@ export default function QuotaBanner({
 					)}
 				</div>
 			</div>
-		</div>
+		</motion.div>
 	);
 }

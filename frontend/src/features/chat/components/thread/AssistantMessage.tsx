@@ -10,6 +10,7 @@ import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import type { MessageUsage } from '@/src/features/chat/types/chatTypes';
 import { useCopyToClipboard } from '@/src/hooks/useCopyToClipboard';
+import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { cn } from '@/src/lib/utils';
 
 interface AssistantMessageProps {
@@ -73,14 +74,15 @@ export default function AssistantMessage({
 	onRetry,
 	canRetry = true,
 }: AssistantMessageProps) {
+	const { config } = useOrgAiAvailability();
 	const showContent = content.trim().length > 0;
 	const hasReasoning = Boolean(
 		reasoningContent && reasoningContent.trim().length > 0,
 	);
 	const hasPartialOutput = showContent || hasReasoning;
 	const isStreamingReasoning = isStreaming && hasReasoning && !showContent;
-	const modelLabel = modelName ? getChatModelMeta(modelName).label : null;
-	const activeModelMeta = activeModel ? getChatModelMeta(activeModel) : null;
+	const modelLabel = modelName ? getChatModelMeta(modelName, config).label : null;
+	const activeModelMeta = activeModel ? getChatModelMeta(activeModel, config) : null;
 	const isModelChanged = Boolean(
 		activeModel && modelName && activeModel !== modelName,
 	);
@@ -95,10 +97,10 @@ export default function AssistantMessage({
 	const hasProvenance = Boolean(modelLabel || usage?.total_tokens);
 
 	return (
-		<div className="flex gap-3.5 py-4 group/msg animate-fade-up">
+		<div className="flex gap-3.5 py-5 group/msg animate-fade-up">
 			<div className="shrink-0 pt-0.5">
-				<div className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-primary shadow-xs">
-					<Logo className="w-3.5 h-3.5" />
+				<div className="flex h-6 w-6 items-center justify-center text-primary">
+					<Logo className="w-4 h-4" />
 				</div>
 			</div>
 

@@ -4,7 +4,7 @@ import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
 import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
-import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
+import { CustodyPill } from '@/src/components/chat/CustodyNotice';
 import { useAuth } from '@clerk/nextjs';
 import { motion } from 'framer-motion';
 import { Check, FileText, Loader2, PanelLeft, Pencil, X } from 'lucide-react';
@@ -38,7 +38,6 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 	);
 
 	const activeModelId = searchParams.get('model') ?? conversation?.model_name;
-	const activeModelMeta = getChatModelMeta(activeModelId);
 	const hasDocumentContext = Boolean(
 		threadVectorIndex || conversation?.vector_index,
 	);
@@ -223,15 +222,13 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 			{/* Right: document context badge + subtle model pill + actions menu */}
 			<div className="flex items-center gap-2 shrink-0">
 				{hasDocumentContext && (
-					<span className="hidden md:inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] text-muted-foreground">
+					<span className="hidden md:inline-flex items-center gap-1.5 px-1.5 text-[11.5px] text-muted-foreground">
 						<FileText className="h-3 w-3 text-primary shrink-0" />
-						<span>Document context active</span>
+						<span>RAG active</span>
 					</span>
 				)}
 
-				<span className="hidden sm:inline-flex items-center rounded-md border border-border bg-card px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
-					{activeModelMeta.label}
-				</span>
+				<CustodyPill modelId={activeModelId} className="hidden sm:inline-flex" />
 
 				<ConversationActionsMenu
 					conversationId={chatId}

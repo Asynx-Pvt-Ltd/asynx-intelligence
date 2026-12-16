@@ -33,7 +33,7 @@ interface SidebarProps {
 const iconBtn = cn(
 	'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
 	'text-sidebar-foreground hover:text-sidebar-foreground-active',
-	'hover:bg-sidebar-accent transition-colors duration-150',
+	'hover:bg-sidebar-accent active:scale-[0.95] transition-all duration-150',
 );
 
 const Sidebar = ({
@@ -160,35 +160,28 @@ const Sidebar = ({
 			)}
 
 			{/* Search */}
-			<div className="px-2.5 pb-2.5 shrink-0">
+			<div className="px-2.5 pb-3 shrink-0">
 				<div className="relative flex items-center">
 					<Search className="absolute left-2.5 h-3.5 w-3.5 text-sidebar-foreground/50 pointer-events-none shrink-0" />
 					<input
 						type="search"
-						placeholder="Search threads…"
+						placeholder="Search…"
 						value={search}
 						onChange={(e) => setSearch(e.target.value)}
 						aria-label="Search conversations"
 						className={cn(
 							'w-full h-8 rounded-lg pl-8 pr-2.5 text-[12.5px]',
-							'bg-background/70 border border-sidebar-border',
-							'text-sidebar-foreground-active placeholder:text-sidebar-foreground/50',
-							'outline-none focus:ring-1 focus:ring-sidebar-primary/40 focus:border-sidebar-primary/40',
+							'bg-background/60 border border-sidebar-border/60',
+							'text-sidebar-foreground-active placeholder:text-sidebar-foreground/45',
+							'outline-none focus:ring-1 focus:ring-sidebar-primary/35 focus:border-sidebar-primary/40',
 							'transition-all duration-150',
 						)}
 					/>
 				</div>
 			</div>
 
-			{/* Section label */}
-			<div className="px-3.5 pb-1 shrink-0">
-				<span className="text-[10px] font-semibold tracking-widest uppercase text-sidebar-foreground/55">
-					Recent threads
-				</span>
-			</div>
-
 			{/* Conversation list */}
-			<div className="flex-1 overflow-y-auto px-2 pb-2 scrollbar-thin">
+			<div className="flex-1 overflow-y-auto px-2 pb-3 scrollbar-thin">
 				<SidebarConversationList
 					chats={chats}
 					search={search}
@@ -199,7 +192,7 @@ const Sidebar = ({
 
 			{/* Mobile bottom footer controls */}
 			{isMobile && (
-				<div className="flex items-center justify-between border-t border-sidebar-border px-3 py-2.5 shrink-0">
+				<div className="flex items-center justify-between border-t border-sidebar-border/70 px-3 py-2.5 shrink-0">
 					<OrganizationSwitcher
 						hidePersonal
 						afterSelectOrganizationUrl="/workspace"
@@ -209,7 +202,7 @@ const Sidebar = ({
 							elements: {
 								rootBox: 'flex items-center',
 								organizationSwitcherTrigger:
-									'flex h-8 items-center gap-1.5 rounded-lg border border-sidebar-border bg-background/60 px-2 text-xs',
+									'flex h-8 items-center gap-1.5 rounded-lg border border-sidebar-border/60 bg-background/60 px-2 text-xs',
 							},
 						}}
 					/>
@@ -235,7 +228,7 @@ const Sidebar = ({
 			<aside
 				className={cn(
 					'hidden md:flex h-screen shrink-0 flex-row bg-sidebar',
-					'border-r border-sidebar-border',
+					'border-r border-sidebar-border/70',
 					'transition-[width] duration-200 ease-out',
 					isOpen ? 'w-[264px]' : 'w-[52px]',
 					className,
@@ -299,7 +292,7 @@ const Sidebar = ({
 						</Link>
 					</div>
 
-					<div className="flex flex-col items-center gap-1 pb-1">
+					<div className="flex flex-col items-center gap-1.5 pb-1">
 						{onOpenSettings && (
 							<button
 								type="button"
@@ -324,7 +317,7 @@ const Sidebar = ({
 									elements: {
 										rootBox: 'flex h-8 w-8 items-center justify-center',
 										organizationSwitcherTrigger:
-											'flex h-8 w-8 items-center justify-center rounded-lg border border-sidebar-border bg-transparent p-0',
+											'flex h-8 w-8 items-center justify-center rounded-lg border border-sidebar-border/60 bg-transparent p-0 hover:border-sidebar-border transition-colors',
 										organizationPreview: 'hidden',
 										organizationAvatarBox: 'h-4 w-4',
 										organizationSwitcherTriggerIcon:
@@ -353,7 +346,7 @@ const Sidebar = ({
 				<div
 					className={cn(
 						'flex flex-1 flex-col min-w-0 overflow-hidden',
-						'border-l border-sidebar-border',
+						'border-l border-sidebar-border/70',
 						'transition-opacity duration-150',
 						!isOpen && 'pointer-events-none opacity-0',
 					)}

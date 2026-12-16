@@ -1,5 +1,6 @@
 'use client';
 
+import { motion } from 'framer-motion';
 import { ArrowUpRight, Check, ChevronDown, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { type Dispatch, type SetStateAction } from 'react';
@@ -10,11 +11,15 @@ import {
 	DropdownMenuTrigger,
 } from '@/src/components/ui/dropdown-menu';
 import {
-	CHAT_MODELS,
 	getChatModelMeta,
 	type ChatModelId,
 } from '@/src/constants/chat/chatModels.constants';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
+import {
+	getActiveExecutionTier,
+	getCustodyMeta,
+	getProviderCustodyTier,
+} from '@/src/lib/custodyStatus';
 import { cn } from '@/src/lib/utils';
 
 interface ModelSelectorProps {
@@ -32,20 +37,29 @@ export default function ModelSelector({
 	className,
 	disabled = false,
 }: ModelSelectorProps) {
-	const selected = getChatModelMeta(value);
 	const {
 		isLoaded,
+		isSandbox,
+		isAdmin,
+		modelGroups,
 		isProviderAvailable,
 		config: orgConfig,
 	} = useOrgAiAvailability();
 
-	const privateModelLabel = orgConfig?.private_llm_model;
+	const selected = getChatModelMeta(value, orgConfig);
+	const activeCustody = isLoaded
+		? getCustodyMeta(
+				getActiveExecutionTier(selected.provider, orgConfig),
+				isAdmin,
+			)
+		: null;
 
 	return (
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild disabled={disabled}>
-				<button
+				<motion.button
 					type="button"
+					whileTap={disabled ? undefined : { scale: 0.98 }}
 					className={cn(
 						'flex items-center gap-1.5 rounded-lg px-2.5 py-1',
 						'text-xs font-medium text-muted-foreground',
@@ -56,40 +70,62 @@ export default function ModelSelector({
 						className,
 					)}
 					aria-label="Select AI model"
+					title={
+						activeCustody
+							? `${activeCustody.tooltipTitle} — ${activeCustody.tooltipBody}`
+							: undefined
+					}
 				>
-					<span className="max-w-[145px] truncate">
-						{selected.provider === 'PRIVATE' && privateModelLabel
-							? privateModelLabel
-							: selected.label}
-					</span>
+					{activeCustody && (
+						<span
+							className={cn(
+								'h-1.5 w-1.5 rounded-full shrink-0',
+								activeCustody.dotClassName,
+							)}
+						/>
+					)}
+					<span className="max-w-[160px] truncate">{selected.label}</span>
+					{activeCustody && (
+						<span
+							className={cn(
+								'hidden sm:inline-flex items-center rounded border px-1.5 py-0 text-[10px] leading-4',
+								activeCustody.badgeClassName,
+							)}
+						>
+							{activeCustody.shortLabel}
+						</span>
+					)}
 					<ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
-				</button>
+				</motion.button>
 			</DropdownMenuTrigger>
 
 			<DropdownMenuContent
 				align="end"
 				sideOffset={8}
-				className="w-80 rounded-xl border border-border bg-popover p-1.5 shadow-lg"
+				className="w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg"
 			>
-				{CHAT_MODELS.map((group) => {
+				{modelGroups.map((group) => {
 					const groupAvailable =
 						!isLoaded || isProviderAvailable(group.provider);
+					const tier = getProviderCustodyTier(group.provider, orgConfig);
+					const tierMeta = getCustodyMeta(tier, isAdmin);
 
 					return (
-						<div key={group.provider} className="py-0.5">
+						<div key={group.groupKey ?? group.provider} className="py-0.5">
 							{group.options.length > 0 && (
-								<div className="flex items-center justify-between px-2.5 pt-1.5 pb-1">
+								<div className="flex items-center justify-between gap-2 px-2.5 pt-1.5 pb-1">
 									<span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">
-										{group.provider}
+										{group.providerLabel}
 									</span>
-									{isLoaded && !groupAvailable && (
-										<Link
-											href="/settings#ai-providers"
-											className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary hover:underline underline-offset-2"
+									{isLoaded && (
+										<span
+											className={cn(
+												'inline-flex items-center rounded border px-1.5 py-0 text-[9.5px] font-medium leading-4',
+												tierMeta.badgeClassName,
+											)}
 										>
-											<span>Configure in Settings</span>
-											<ArrowUpRight className="h-2.5 w-2.5" />
-										</Link>
+											{tierMeta.shortLabel}
+										</span>
 									)}
 								</div>
 							)}
@@ -97,12 +133,6 @@ export default function ModelSelector({
 							{group.options.map((model) => {
 								const isSelected = model.value === selected.value;
 								const optionDisabled = isLoaded && !groupAvailable;
-								const displayLabel =
-									group.provider === 'PRIVATE' &&
-									groupAvailable &&
-									privateModelLabel
-										? privateModelLabel
-										: model.label;
 
 								return (
 									<DropdownMenuItem
@@ -114,7 +144,7 @@ export default function ModelSelector({
 											}
 										}}
 										className={cn(
-											'flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors',
+											'flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 transition-colors',
 											optionDisabled
 												? 'cursor-not-allowed opacity-55'
 												: 'cursor-pointer',
@@ -132,20 +162,20 @@ export default function ModelSelector({
 														: 'font-medium',
 												)}
 											>
-												{displayLabel}
+												{model.label}
 											</p>
-											<p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+											<p className="mt-0.5 text-[11px] leading-snug text-muted-foreground truncate">
 												{optionDisabled
-													? 'Not configured — configure & verify in Settings'
+													? 'Verify in Settings'
 													: model.description}
 											</p>
 										</div>
 
 										{optionDisabled ? (
-											<Lock className="mt-0.5 h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
+											<Lock className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
 										) : (
 											isSelected && (
-												<Check className="mt-0.5 h-3.5 w-3.5 text-primary shrink-0" />
+												<Check className="h-3.5 w-3.5 text-primary shrink-0" />
 											)
 										)}
 									</DropdownMenuItem>
@@ -154,6 +184,19 @@ export default function ModelSelector({
 						</div>
 					);
 				})}
+
+				{isLoaded && isAdmin && (
+					<div className="mt-1 border-t border-border px-2.5 pt-1.5 pb-1 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+						<span>{isSandbox ? 'Add org keys & models' : 'Manage providers'}</span>
+						<Link
+							href="/settings#ai-providers"
+							className="inline-flex items-center gap-0.5 font-medium text-primary hover:underline underline-offset-2 shrink-0"
+						>
+							<span>Settings</span>
+							<ArrowUpRight className="h-3 w-3" />
+						</Link>
+					</div>
+				)}
 			</DropdownMenuContent>
 		</DropdownMenu>
 	);

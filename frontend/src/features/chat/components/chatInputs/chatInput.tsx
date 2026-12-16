@@ -64,7 +64,7 @@ export default function ChatInput({
 	selectedModel,
 	onModelChange,
 	scopeKey = 'starter',
-	placeholder = `Ask a question, paste context, or attach a PDF (up to ${MAX_PDF_LABEL})…`,
+	placeholder = `Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`,
 	disabled = false,
 	isSubmitting = false,
 	promptSeed,

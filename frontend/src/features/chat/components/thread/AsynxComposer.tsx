@@ -33,7 +33,7 @@ export default function AsynxComposer({
 	conversationId,
 	disabled = false,
 	isLoading = false,
-	placeholder = `Ask a follow-up or attach a PDF (up to ${MAX_PDF_LABEL})…`,
+	placeholder = `Ask a follow-up or attach a file (up to ${MAX_PDF_LABEL})…`,
 }: AsynxComposerProps) {
 	const allFiles = useUploadStore((s) => s.files);
 	const { uploadFiles, removeUploadedFile } = useDocumentUpload();
@@ -132,7 +132,7 @@ export default function AsynxComposer({
 									className={cn(
 										'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
 										'bg-foreground text-background',
-										'transition-opacity hover:opacity-85',
+										'transition-[transform,opacity] duration-150 hover:opacity-85 active:scale-95',
 									)}
 								>
 									<Square className="h-3.5 w-3.5 fill-current" />
@@ -146,10 +146,10 @@ export default function AsynxComposer({
 									disabled={disabled || hasUploadingFile || hasErroredFile}
 									className={cn(
 										'flex h-8 w-8 items-center justify-center rounded-lg cursor-pointer',
-										'transition-colors duration-150',
+										'transition-[transform,colors] duration-150 hover:scale-[1.03] active:scale-95',
 										'bg-primary text-primary-foreground',
 										'hover:bg-primary/90',
-										'disabled:bg-muted disabled:text-muted-foreground/40 disabled:cursor-not-allowed',
+										'disabled:bg-muted disabled:text-muted-foreground/40 disabled:cursor-not-allowed disabled:hover:scale-100',
 									)}
 								>
 									<ArrowUp className="h-4 w-4" />

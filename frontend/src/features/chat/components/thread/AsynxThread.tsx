@@ -1,11 +1,13 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/src/lib/utils';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import type { Message } from '@/src/features/chat/types/chatTypes';
+import { CustodyAdvisoryBar } from '@/src/components/chat/CustodyNotice';
 import UserMessage from './UserMessage';
 import AssistantMessage from './AssistantMessage';
 import AsynxComposer from './AsynxComposer';
@@ -87,7 +89,7 @@ export default function AsynxThread({
 				onScroll={handleScroll}
 				className="flex-1 overflow-y-auto scrollbar-thin"
 			>
-				<div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-6 pb-8">
+				<div className="mx-auto w-full max-w-3xl px-4 sm:px-6 py-8 pb-10">
 					{messages.map((msg, idx) => {
 						if (msg.role === 'system') return null;
 
@@ -138,23 +140,31 @@ export default function AsynxThread({
 			</div>
 
 			{/* Scroll to bottom */}
-			{showScrollBtn && (
-				<div className="absolute bottom-28 right-5 sm:right-8 z-20 animate-fade-up">
-					<button
-						type="button"
-						onClick={scrollToBottom}
-						aria-label="Scroll to bottom"
-						className={cn(
-							'flex h-8 w-8 items-center justify-center rounded-full cursor-pointer',
-							'bg-card border border-border shadow-md',
-							'text-muted-foreground hover:text-foreground hover:border-primary-border',
-							'transition-colors duration-150',
-						)}
+			<AnimatePresence>
+				{showScrollBtn && (
+					<motion.div
+						initial={{ opacity: 0, y: 6, scale: 0.92 }}
+						animate={{ opacity: 1, y: 0, scale: 1 }}
+						exit={{ opacity: 0, y: 6, scale: 0.92 }}
+						transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+						className="absolute bottom-28 right-5 sm:right-8 z-20"
 					>
-						<ArrowDown className="h-3.5 w-3.5" />
-					</button>
-				</div>
-			)}
+						<button
+							type="button"
+							onClick={scrollToBottom}
+							aria-label="Scroll to bottom"
+							className={cn(
+								'flex h-8 w-8 items-center justify-center rounded-full cursor-pointer',
+								'bg-card/95 border border-border/70 shadow-md',
+								'text-muted-foreground hover:text-foreground hover:border-primary/40',
+								'transition-colors duration-150',
+							)}
+						>
+							<ArrowDown className="h-3.5 w-3.5" />
+						</button>
+					</motion.div>
+				)}
+			</AnimatePresence>
 
 			{/* Composer */}
 			<div
@@ -164,7 +174,8 @@ export default function AsynxThread({
 					'px-4 sm:px-6 pb-4 pt-3',
 				)}
 			>
-				<div className="mx-auto max-w-3xl">
+				<div className="mx-auto max-w-3xl space-y-2">
+					<CustodyAdvisoryBar modelId={selectedModel} compact />
 					<AsynxComposer
 						selectedModel={selectedModel}
 						onModelChange={onModelChange}

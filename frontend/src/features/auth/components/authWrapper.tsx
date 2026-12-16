@@ -120,7 +120,8 @@ const AuthWrapper = ({ children }: { children: React.ReactNode }) => {
 						</div>
 
 						<div className="rounded-lg border border-white/[0.06] bg-[#0C0E12]/70 px-3 py-2 font-mono text-[11px] text-[#949BA8]">
-							Thought process · Retrieving top-k semantic chunks for org_id…
+							Custody disclosure · Workspaces start in Platform Evaluation Sandbox
+							and lock cleanly to Org BYOK or Private Endpoints once verified.
 						</div>
 					</div>
 

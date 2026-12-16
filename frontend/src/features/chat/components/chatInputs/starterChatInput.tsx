@@ -1,6 +1,7 @@
 'use client';
 
 import Logo from '@/src/components/ui/logo';
+import { CustodyAdvisoryBar } from '@/src/components/chat/CustodyNotice';
 import {
 	createConversation,
 	updateConversation,
@@ -13,6 +14,7 @@ import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
 import { useAuth } from '@clerk/nextjs';
+import { motion } from 'framer-motion';
 import {
 	Briefcase,
 	FileCheck2,
@@ -29,33 +31,29 @@ const STARTER_SCOPE = 'starter';
 const SUGGESTED_PROMPTS = [
 	{
 		icon: FileCheck2,
-		label: 'Contract & Policy Risk Review',
-		description:
-			'Extract obligations, SLA gaps, and liability clauses from an attached PDF.',
+		label: 'Contract Risk',
+		description: 'Liabilities, terms & SLA gaps',
 		prompt:
 			'Review the attached document and extract key obligations, termination or liability risks, missing SLA definitions, and items requiring legal or executive sign-off.',
 	},
 	{
 		icon: Briefcase,
-		label: 'Executive Brief Synthesis',
-		description:
-			'Distill dense reports into board-ready takeaways and action items.',
+		label: 'Executive Brief',
+		description: 'Thesis, metrics & next steps',
 		prompt:
 			'Synthesize the attached report into an executive brief: 1) Core thesis, 2) Key quantitative findings, 3) Strategic risks, and 4) Recommended next steps by owner.',
 	},
 	{
 		icon: Layers,
-		label: 'Technical Architecture Review',
-		description:
-			'Evaluate system trade-offs, failure modes, and tenant boundaries.',
+		label: 'Architecture Audit',
+		description: 'Bottlenecks & tenant boundaries',
 		prompt:
 			'Analyze the proposed architecture below or in the attached specification. Identify single points of failure, latency bottlenecks, tenant-isolation risks, and concrete mitigation steps.',
 	},
 	{
 		icon: FileSpreadsheet,
-		label: 'RFP & Proposal Structuring',
-		description:
-			'Draft structured enterprise responses grounded in technical requirements.',
+		label: 'RFP Outline',
+		description: 'Structured scope & proposal',
 		prompt:
 			'Using the attached requirements document, draft a structured technical proposal outline covering scope, integration architecture, delivery phases, and key assumptions.',
 	},
@@ -163,27 +161,28 @@ const StarterChatInput = () => {
 
 	return (
 		<div className="mx-auto flex w-full max-w-[680px] flex-col gap-8 px-2 sm:px-4">
-			{/* Hero */}
-			<div className="flex flex-col items-center gap-4 text-center animate-fade-up">
-				<div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card shadow-xs text-primary">
-					<Logo className="w-5 h-5" />
+			{/* Unboxed Editorial Hero */}
+			<motion.div
+				initial={{ opacity: 0, y: 10 }}
+				animate={{ opacity: 1, y: 0 }}
+				transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+				className="flex flex-col items-center gap-3 text-center"
+			>
+				<div className="flex items-center justify-center text-primary">
+					<Logo className="w-6 h-6" />
 				</div>
 
-				<div className="space-y-2">
-					<h1 className="font-heading text-3xl sm:text-[34px] font-normal tracking-tight text-foreground leading-tight">
-						What are we analyzing today?
-					</h1>
-					<p className="text-[14px] text-muted-foreground max-w-md mx-auto leading-relaxed">
-						Synthesize dense PDFs, inspect step-by-step reasoning, or compare
-						frontier models across your organization&apos;s workspace.
-					</p>
-				</div>
-			</div>
+				<h1 className="font-heading text-3xl sm:text-[36px] font-normal tracking-tight text-foreground leading-tight">
+					What are we analyzing?
+				</h1>
+			</motion.div>
 
-			{/* Composer + capability caption */}
-			<div
-				className="w-full space-y-2.5 animate-fade-up"
-				style={{ animationDelay: '50ms' }}
+			{/* Composer + floating starter pills (zero cards) */}
+			<motion.div
+				initial={{ opacity: 0, y: 8 }}
+				animate={{ opacity: 1, y: 0 }}
+				transition={{ duration: 0.28, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
+				className="w-full space-y-4"
 			>
 				<ChatInput
 					onSubmit={handleCreateConversation}
@@ -192,7 +191,7 @@ const StarterChatInput = () => {
 					onModelChange={setSelectedModel}
 					scopeKey={STARTER_SCOPE}
 					isSubmitting={isSubmitting}
-					placeholder={`Ask a question, paste context, or attach a PDF (up to ${MAX_PDF_LABEL})…`}
+					placeholder={`Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`}
 					promptSeed={promptSeed}
 				/>
 				{submitError && (
@@ -203,52 +202,48 @@ const StarterChatInput = () => {
 						{submitError}
 					</p>
 				)}
-				<p className="text-center text-[11.5px] text-muted-foreground/80">
-					PDFs up to {MAX_PDF_LABEL} · Organization-scoped RAG · Multi-model streaming
-				</p>
-			</div>
 
-			{/* 2x2 B2B Starter Cards */}
-			<div
-				className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 animate-fade-up"
-				style={{ animationDelay: '100ms' }}
-			>
-				{SUGGESTED_PROMPTS.map((item) => {
-					const Icon = item.icon;
-					return (
-						<button
-							key={item.label}
-							type="button"
-							onClick={() =>
-								setPromptSeed((prev) => ({
-									text: item.prompt,
-									version: prev.version + 1,
-								}))
-							}
-							disabled={isSubmitting}
-							className={cn(
-								'group flex items-start gap-3.5 rounded-xl p-4 cursor-pointer text-left',
-								'border border-border bg-card',
-								'hover:border-primary-border hover:bg-card hover:shadow-sm',
-								'transition-all duration-150',
-								'disabled:pointer-events-none disabled:opacity-40',
-							)}
-						>
-							<div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground group-hover:text-primary group-hover:border-primary-border transition-colors">
-								<Icon className="h-4 w-4" />
-							</div>
-							<div className="min-w-0">
-								<p className="text-[13px] font-semibold text-foreground leading-snug">
-									{item.label}
-								</p>
-								<p className="mt-1 text-[12px] text-muted-foreground leading-relaxed">
-									{item.description}
-								</p>
-							</div>
-						</button>
-					);
-				})}
-			</div>
+				<div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+					{SUGGESTED_PROMPTS.map((item, idx) => {
+						const Icon = item.icon;
+						return (
+							<motion.button
+								key={item.label}
+								type="button"
+								initial={{ opacity: 0, y: 6 }}
+								animate={{ opacity: 1, y: 0 }}
+								transition={{
+									duration: 0.22,
+									delay: 0.1 + idx * 0.035,
+									ease: [0.22, 1, 0.36, 1],
+								}}
+								whileHover={{ y: -1.5 }}
+								whileTap={{ scale: 0.97 }}
+								onClick={() =>
+									setPromptSeed((prev) => ({
+										text: item.prompt,
+										version: prev.version + 1,
+									}))
+								}
+								disabled={isSubmitting}
+								title={item.description}
+								className={cn(
+									'group inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 cursor-pointer',
+									'border border-border/50 bg-transparent hover:bg-muted/60 hover:border-border/80',
+									'text-[12px] font-medium text-muted-foreground hover:text-foreground',
+									'transition-colors duration-150',
+									'disabled:pointer-events-none disabled:opacity-40',
+								)}
+							>
+								<Icon className="h-3.5 w-3.5 text-muted-foreground/70 group-hover:text-primary transition-colors" />
+								<span>{item.label}</span>
+							</motion.button>
+						);
+					})}
+				</div>
+
+				<CustodyAdvisoryBar modelId={selectedModel} />
+			</motion.div>
 		</div>
 	);
 };
