@@ -39,8 +39,10 @@ pnpm install
 (cd ai && uv lock)
 
 # 2. Deploy keystone-ai + keystone-web in one command
+#    Default (--cloud): builds remotely in Google Cloud Build
+#    Local   (--local): builds locally for linux/amd64 with Docker Buildx & pushes directly (avoids Cloud Build minutes)
 chmod +x deploy/gcp/deploy-ai-cloudrun.sh deploy/gcp/deploy-frontend-cloudrun.sh deploy/gcp/deploy-all.sh
-./deploy/gcp/deploy-all.sh
+./deploy/gcp/deploy-all.sh          # or ./deploy/gcp/deploy-all.sh --local
 ```
 
 `deploy-all.sh` deploys `keystone-ai` using `ai/.env`, passes the live AI URL into `keystone-web` alongside `frontend/.env`, and declaratively syncs all environment variables and `BACKEND_CORS_ORIGINS` on `keystone-ai` via `--env-vars-file` (which always updates changed keys and deletes any stale keys removed from `.env`).

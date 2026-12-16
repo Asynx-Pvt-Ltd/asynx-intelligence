@@ -39,11 +39,6 @@ else
 		--substitutions "_IMAGE_URI=${IMAGE_URI},_NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${CLERK_PK},_NEXT_PUBLIC_APP_URL=${APP_URL}"
 fi
 
-gcloud run deploy "${SERVICE_NAME}" \
-	--project "${PROJECT_ID}" --region "${REGION}" \
-	--image "${IMAGE_URI}" --platform managed --allow-unauthenticated \
-	--min-instances 0 --max-instances 3 --cpu 1 --memory 512Mi \
-	--concurrency 80 --timeout 300 --cpu-throttling --port 3000 \
-	--env-vars-file "${CLOUDRUN_ENV_JSON}"
+deploy_cloudrun_image "${SERVICE_NAME}" "${PROJECT_ID}" "${REGION}" "${IMAGE_URI}" "3000" "512Mi" "80" "${CLOUDRUN_ENV_JSON}"
 
 gcloud run services describe "${SERVICE_NAME}" --project "${PROJECT_ID}" --region "${REGION}" --format 'value(status.url)'

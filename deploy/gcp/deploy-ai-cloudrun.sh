@@ -31,7 +31,7 @@ python3 "${SCRIPT_DIR}/env-to-json.py" "${ENV_FILE}" "${CLOUDRUN_ENV_JSON}"
 
 if [[ "${MODE}" == "local" ]]; then
 	build_and_push_local "${PROJECT_ID}" "${REGION}" "${REPO_NAME}" "${IMAGE_URI}" "${AI_DIR}/Dockerfile" "${AI_DIR}"
-	deploy_cloudrun_image "${SERVICE_NAME}" "${PROJECT_ID}" "${REGION}" "${IMAGE_URI}" "1Gi" "40" "${CLOUDRUN_ENV_JSON}"
+	deploy_cloudrun_image "${SERVICE_NAME}" "${PROJECT_ID}" "${REGION}" "${IMAGE_URI}" "8000" "1Gi" "40" "${CLOUDRUN_ENV_JSON}"
 else
 	gcloud run deploy "${SERVICE_NAME}" \
 		--project "${PROJECT_ID}" --region "${REGION}" \
