@@ -10,6 +10,7 @@ from app.core.org_ai_config import (
     delete_org_ai_config,
     test_org_ai_connection,
     upsert_org_ai_config,
+    verify_org_ai_update_before_save,
 )
 from app.schemas.org_config import (
     OrgAIConfigResponse,
@@ -36,12 +37,13 @@ def get_org_config(
 
 
 @router.put("", response_model=OrgAIConfigResponse)
-def update_org_config(
+async def update_org_config(
     payload: OrgAIConfigUpdate,
     tenant: TenantContext = Depends(require_org_admin),
     db: Session = Depends(get_db),
 ) -> OrgAIConfigResponse:
-    """Create or update the organization's encrypted BYOK/private AI configuration."""
+    """Verify and store the organization's encrypted BYOK/private AI configuration."""
+    await verify_org_ai_update_before_save(db=db, org_id=tenant.org_id, payload=payload)
     upsert_org_ai_config(
         db=db,
         org_id=tenant.org_id,

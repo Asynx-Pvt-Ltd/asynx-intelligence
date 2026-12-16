@@ -168,12 +168,25 @@ class SandboxUsageSchema(BaseModel):
     rpm_limit: int
 
 
+class AvailableProvidersSchema(BaseModel):
+    """Providers that are actively configured and usable for this organization."""
+
+    openai: bool = False
+    anthropic: bool = False
+    xai: bool = False
+    private: bool = False
+    private_embedding: bool = False
+
+
 class OrgAIConfigResponse(BaseModel):
     """Safe API representation of an organization's AI config (never exposes raw secrets)."""
 
     org_id: str
     is_admin: bool = False
     is_sandbox: bool
+    available_providers: AvailableProvidersSchema = Field(
+        default_factory=AvailableProvidersSchema
+    )
 
     has_openai_key: bool = False
     openai_api_key_masked: Optional[str] = None

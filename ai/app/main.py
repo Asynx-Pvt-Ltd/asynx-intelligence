@@ -56,7 +56,7 @@ def custom_generate_unique_id(route: APIRoute) -> str:
     return f"{tag}-{route.name}"
 
 
-if settings.SENTRY_DSN and settings.ENVIRONMENT != "local":
+if settings.SENTRY_DSN and settings.ENVIRONMENT not in ("local", "development"):
     sentry_sdk.init(dsn=str(settings.SENTRY_DSN), enable_tracing=True)
     logger.info("Sentry initialized", extra={"env": settings.ENVIRONMENT})
 

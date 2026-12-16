@@ -1,6 +1,15 @@
+import os
 from typing import Literal, Annotated, Any, List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import HttpUrl, AnyUrl, BeforeValidator, computed_field, field_validator
+
+
+def _resolve_env_files() -> tuple[str, ...]:
+    """Load base `.env` and layer development overrides when not running in production."""
+    runtime_env = (os.getenv("ENVIRONMENT") or os.getenv("NODE_ENV") or "").strip().lower()
+    if runtime_env == "production":
+        return (".env", ".env.production")
+    return (".env", ".env.development", ".env.development.local")
 
 
 def parse_cors(v: Any) -> List[str] | str:
@@ -13,10 +22,14 @@ def parse_cors(v: Any) -> List[str] | str:
 
 class Settings(BaseSettings):
     PROJECT_NAME: str = "Asynx Intelligence API"
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=_resolve_env_files(),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     API_V1_STR: str = "/api/v1"
-    ENVIRONMENT: Literal["local", "staging", "production"] = "local"
+    ENVIRONMENT: Literal["local", "development", "staging", "production"] = "local"
     SENTRY_DSN: HttpUrl | None = None
     POSTGRES_URI: str
 

@@ -119,26 +119,33 @@ class LLMService:
             model_name, creds=creds
         )
 
+        if requested_provider == "private":
+            if creds is not None and not creds.is_sandbox:
+                if not (creds.private_llm_base_url and creds.private_llm_model):
+                    raise InvalidInputError(
+                        "Private LLM is not configured and verified for this organization. Configure it in Organization Settings."
+                    )
+                return "private", model_name
+
+            if settings.PRIVATE_LLM_BASE_URL and settings.PRIVATE_LLM_MODEL:
+                return "private", settings.PRIVATE_LLM_MODEL
+            raise InvalidInputError(
+                "Private LLM is not configured for this workspace. Configure and verify a Private Endpoint in Organization Settings."
+            )
+
         if creds is not None and creds.is_sandbox:
+            if not LLMService._has_sandbox_provider_key(requested_provider):
+                raise InvalidInputError(
+                    f"Provider '{requested_provider}' is not enabled in Sandbox mode. Configure and verify your key in Organization Settings."
+                )
+
             has_sandbox_private = bool(
                 settings.PRIVATE_LLM_BASE_URL and settings.PRIVATE_LLM_MODEL
             )
-            if requested_provider == "private":
-                if has_sandbox_private:
-                    assert settings.PRIVATE_LLM_MODEL is not None
-                    return "private", settings.PRIVATE_LLM_MODEL
-                if settings.SANDBOX_DEFAULT_MODEL:
-                    sandbox_model = settings.SANDBOX_DEFAULT_MODEL
-                    return LLMService._detect_provider(sandbox_model), sandbox_model
-                raise InvalidInputError("Sandbox private LLM is not configured.")
-
             if settings.SANDBOX_DEFAULT_MODEL:
                 sandbox_model = settings.SANDBOX_DEFAULT_MODEL
                 sandbox_provider = LLMService._detect_provider(sandbox_model)
-                if (
-                    LLMService._has_sandbox_provider_key(sandbox_provider)
-                    or not has_sandbox_private
-                ):
+                if LLMService._has_sandbox_provider_key(sandbox_provider):
                     return sandbox_provider, sandbox_model
 
             if has_sandbox_private:

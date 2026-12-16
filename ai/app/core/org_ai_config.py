@@ -14,9 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.crypto import decrypt_secret, encrypt_secret, mask_secret
+from app.core.exceptions import InvalidInputError
 from app.core.rate_limit import get_sandbox_usage
 from app.models.org_config import OrganizationAIConfig
 from app.schemas.org_config import (
+    AvailableProvidersSchema,
     OrgAIConfigResponse,
     OrgAIConfigTestRequest,
     OrgAIConfigTestResponse,
@@ -100,7 +102,7 @@ def get_org_ai_config(db: Session, org_id: str) -> Optional[OrganizationAIConfig
 
 
 def _has_byok_or_private(config: Optional[OrganizationAIConfig]) -> bool:
-    """Return True if the org has at least one BYOK key or private LLM endpoint."""
+    """Return True if the org has at least one BYOK key or complete private LLM config."""
     if config is None:
         return False
     return any(
@@ -108,7 +110,7 @@ def _has_byok_or_private(config: Optional[OrganizationAIConfig]) -> bool:
             bool(config.openai_api_key_encrypted),
             bool(config.anthropic_api_key_encrypted),
             bool(config.xai_api_key_encrypted),
-            bool(config.private_llm_base_url),
+            bool(config.private_llm_base_url and config.private_llm_model),
         )
     )
 
@@ -263,10 +265,19 @@ def build_org_config_response(
     usage = SandboxUsageSchema(**get_sandbox_usage(db, org_id))
 
     if config is None:
+        sandbox_available = AvailableProvidersSchema(
+            openai=bool(settings.OPENAI_API_KEY),
+            anthropic=bool(settings.ANTHROPIC_API_KEY),
+            xai=bool(settings.XAI_API_KEY),
+            private=bool(settings.PRIVATE_LLM_BASE_URL and settings.PRIVATE_LLM_MODEL),
+            private_embedding=settings.EMBEDDING_PROVIDER == "private"
+            and bool(settings.PRIVATE_EMBEDDING_BASE_URL or settings.PRIVATE_LLM_BASE_URL),
+        )
         return OrgAIConfigResponse(
             org_id=org_id,
             is_admin=resolved_is_admin,
             is_sandbox=True,
+            available_providers=sandbox_available,
             sandbox_usage=usage,
         )
 
@@ -279,10 +290,30 @@ def build_org_config_response(
     if config.embedding_provider in ("openai", "private"):
         emb_provider = config.embedding_provider  # type: ignore[assignment]
 
+    if is_sandbox:
+        available_providers = AvailableProvidersSchema(
+            openai=bool(settings.OPENAI_API_KEY),
+            anthropic=bool(settings.ANTHROPIC_API_KEY),
+            xai=bool(settings.XAI_API_KEY),
+            private=bool(settings.PRIVATE_LLM_BASE_URL and settings.PRIVATE_LLM_MODEL),
+            private_embedding=settings.EMBEDDING_PROVIDER == "private"
+            and bool(settings.PRIVATE_EMBEDDING_BASE_URL or settings.PRIVATE_LLM_BASE_URL),
+        )
+    else:
+        available_providers = AvailableProvidersSchema(
+            openai=bool(openai_plain),
+            anthropic=bool(anthropic_plain),
+            xai=bool(xai_plain),
+            private=bool(config.private_llm_base_url and config.private_llm_model),
+            private_embedding=emb_provider == "private"
+            and bool(config.private_embedding_base_url or config.private_llm_base_url),
+        )
+
     return OrgAIConfigResponse(
         org_id=org_id,
         is_admin=resolved_is_admin,
         is_sandbox=is_sandbox,
+        available_providers=available_providers,
         has_openai_key=bool(openai_plain),
         openai_api_key_masked=mask_secret(openai_plain) if include_masks else None,
         has_anthropic_key=bool(anthropic_plain),
@@ -345,6 +376,168 @@ def _resolve_test_inputs(
     )
     saved_model = config.private_embedding_model if config else None
     return override_key or saved_key, override_url or saved_url, override_model or saved_model
+
+
+async def verify_org_ai_update_before_save(
+    db: Session,
+    org_id: str,
+    payload: OrgAIConfigUpdate,
+) -> None:
+    """Verify every newly added or modified provider/endpoint live before persisting."""
+    existing = get_org_ai_config(db, org_id)
+
+    def _next_plain(incoming: Optional[str], current: Optional[str]) -> Optional[str]:
+        if incoming is None:
+            return current
+        trimmed = incoming.strip()
+        return trimmed or None
+
+    next_private_url = _next_plain(
+        payload.private_llm_base_url,
+        existing.private_llm_base_url if existing else None,
+    )
+    next_private_model = _next_plain(
+        payload.private_llm_model,
+        existing.private_llm_model if existing else None,
+    )
+    if next_private_url and not next_private_model:
+        raise InvalidInputError(
+            "Private LLM Model ID is required whenever a Private Base URL is set."
+        )
+    if next_private_model and not next_private_url:
+        raise InvalidInputError(
+            "Private LLM Base URL is required whenever a Private Model ID is set."
+        )
+
+    checks: list[OrgAIConfigTestRequest] = []
+
+    if payload.openai_api_key and payload.openai_api_key.strip():
+        checks.append(
+            OrgAIConfigTestRequest(
+                provider="openai",
+                api_key=payload.openai_api_key.strip(),
+            )
+        )
+
+    anthropic_changed = bool(
+        (payload.anthropic_api_key and payload.anthropic_api_key.strip())
+        or (
+            payload.anthropic_base_url is not None
+            and payload.anthropic_base_url.strip()
+            != ((existing.anthropic_base_url or "") if existing else "")
+            and payload.anthropic_base_url.strip()
+        )
+    )
+    if anthropic_changed:
+        checks.append(
+            OrgAIConfigTestRequest(
+                provider="anthropic",
+                api_key=(
+                    payload.anthropic_api_key.strip()
+                    if payload.anthropic_api_key and payload.anthropic_api_key.strip()
+                    else None
+                ),
+                base_url=_next_plain(
+                    payload.anthropic_base_url,
+                    existing.anthropic_base_url if existing else None,
+                ),
+            )
+        )
+
+    if payload.xai_api_key and payload.xai_api_key.strip():
+        checks.append(
+            OrgAIConfigTestRequest(
+                provider="xai",
+                api_key=payload.xai_api_key.strip(),
+            )
+        )
+
+    private_changed = bool(
+        next_private_url
+        and next_private_model
+        and (
+            (payload.private_llm_api_key and payload.private_llm_api_key.strip())
+            or (
+                payload.private_llm_base_url is not None
+                and payload.private_llm_base_url.strip()
+                != ((existing.private_llm_base_url or "") if existing else "")
+            )
+            or (
+                payload.private_llm_model is not None
+                and payload.private_llm_model.strip()
+                != ((existing.private_llm_model or "") if existing else "")
+            )
+        )
+    )
+    if private_changed:
+        checks.append(
+            OrgAIConfigTestRequest(
+                provider="private",
+                api_key=(
+                    payload.private_llm_api_key.strip()
+                    if payload.private_llm_api_key and payload.private_llm_api_key.strip()
+                    else None
+                ),
+                base_url=next_private_url,
+                model=next_private_model,
+            )
+        )
+
+    next_emb_provider = (
+        payload.embedding_provider
+        if payload.embedding_provider is not None
+        else (existing.embedding_provider if existing else None)
+    )
+    next_emb_url = _next_plain(
+        payload.private_embedding_base_url,
+        existing.private_embedding_base_url if existing else None,
+    )
+    next_emb_model = _next_plain(
+        payload.private_embedding_model,
+        existing.private_embedding_model if existing else None,
+    )
+    emb_changed = bool(
+        next_emb_provider == "private"
+        and (
+            (payload.embedding_provider == "private"
+             and ((existing.embedding_provider if existing else None) != "private"))
+            or (
+                payload.private_embedding_base_url is not None
+                and payload.private_embedding_base_url.strip()
+                != ((existing.private_embedding_base_url or "") if existing else "")
+            )
+            or (
+                payload.private_embedding_model is not None
+                and payload.private_embedding_model.strip()
+                != ((existing.private_embedding_model or "") if existing else "")
+            )
+        )
+    )
+    if emb_changed:
+        target_emb_url = next_emb_url or next_private_url
+        if not target_emb_url:
+            raise InvalidInputError(
+                "Private Embedding Base URL is required when Private Embeddings are enabled."
+            )
+        checks.append(
+            OrgAIConfigTestRequest(
+                provider="private_embedding",
+                api_key=(
+                    payload.private_llm_api_key.strip()
+                    if payload.private_llm_api_key and payload.private_llm_api_key.strip()
+                    else None
+                ),
+                base_url=target_emb_url,
+                model=next_emb_model,
+            )
+        )
+
+    for test_req in checks:
+        result = await test_org_ai_connection(db, org_id, test_req)
+        if not result.ok:
+            raise InvalidInputError(
+                f"{test_req.provider} connection verification failed: {result.message}"
+            )
 
 
 async def test_org_ai_connection(
