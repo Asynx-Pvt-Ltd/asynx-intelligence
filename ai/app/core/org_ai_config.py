@@ -25,6 +25,8 @@ from app.schemas.org_config import (
     OrgAIConfigTestResponse,
     OrgAIConfigUpdate,
     OrgCustomEndpointResponse,
+    OrgEndpointModelsRequest,
+    OrgEndpointModelsResponse,
     SandboxUsageSchema,
     validate_endpoint_url,
     validate_ip_address,
@@ -959,6 +961,172 @@ async def verify_org_ai_update_before_save(
             )
 
 
+async def _validate_and_resolve_ssrf_url(base_url: str) -> str:
+    """Validate URL syntax/scheme and ensure resolved DNS IPs pass SSRF checks."""
+    validated_url = validate_endpoint_url(base_url)
+    if not validated_url:
+        raise ValueError("A valid endpoint URL is required.")
+    parsed = urlparse(validated_url)
+    hostname = (parsed.hostname or "").strip()
+    port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
+    addr_info = await asyncio.to_thread(
+        socket.getaddrinfo,
+        hostname,
+        port,
+        type=socket.SOCK_STREAM,
+    )
+    for _family, _socktype, _proto, _canonname, sockaddr in addr_info:
+        ip_str = str(sockaddr[0]).split("%", 1)[0]
+        validate_ip_address(ipaddress.ip_address(ip_str))
+    return validated_url
+
+
+def _same_origin(url_a: str, url_b: str) -> bool:
+    """Return True when two URLs share scheme and host:port."""
+    pa = urlparse(url_a.strip())
+    pb = urlparse(url_b.strip())
+    return pa.scheme.lower() == pb.scheme.lower() and pa.netloc.lower() == pb.netloc.lower()
+
+
+def _extract_model_ids_from_payload(payload: object) -> list[str]:
+    """Extract deduplicated model IDs from OpenAI /models or Ollama /models payloads."""
+    if not isinstance(payload, dict):
+        return []
+    raw_items = payload.get("data")
+    if not isinstance(raw_items, list):
+        raw_items = payload.get("models")
+    if not isinstance(raw_items, list):
+        return []
+
+    found: list[str] = []
+    for item in raw_items:
+        if isinstance(item, str):
+            found.append(item)
+        elif isinstance(item, dict):
+            candidate = item.get("id") or item.get("model") or item.get("name")
+            if isinstance(candidate, str):
+                found.append(candidate)
+    return _dedupe_models(found)
+
+
+async def discover_org_endpoint_models(
+    db: Session,
+    org_id: str,
+    payload: OrgEndpointModelsRequest,
+) -> OrgEndpointModelsResponse:
+    """Query ``{base_url}/models`` on a custom/private endpoint with SSRF protection."""
+    config = get_org_ai_config(db, org_id)
+    override_url = payload.base_url.rstrip("/") if payload.base_url else None
+    stored_endpoints = _read_stored_custom_endpoints(config)
+
+    matched_ep = (
+        next((ep for ep in stored_endpoints if ep["id"] == payload.endpoint_id), None)
+        if payload.endpoint_id
+        else None
+    )
+    saved_url = (
+        matched_ep["base_url"].rstrip("/")
+        if matched_ep and matched_ep.get("base_url")
+        else None
+    )
+    target_url = override_url or saved_url
+    if not target_url:
+        return OrgEndpointModelsResponse(
+            ok=False,
+            models=[],
+            latency_ms=0,
+            message="Enter a valid endpoint Base URL to query available models.",
+        )
+
+    if payload.api_key is not None:
+        api_key = payload.api_key.strip() or None
+    elif matched_ep and saved_url and _same_origin(target_url, saved_url):
+        api_key = _safe_decrypt(matched_ep.get("api_key_encrypted"))
+    else:
+        api_key = None
+
+    try:
+        validated_url = await _validate_and_resolve_ssrf_url(target_url)
+    except socket.gaierror:
+        return OrgEndpointModelsResponse(
+            ok=False,
+            models=[],
+            latency_ms=0,
+            message="Could not resolve endpoint hostname.",
+        )
+    except ValueError as exc:
+        return OrgEndpointModelsResponse(
+            ok=False,
+            models=[],
+            latency_ms=0,
+            message=str(exc),
+        )
+
+    normalized_base = validated_url.rstrip("/")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    started = time.perf_counter()
+
+    try:
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
+            resp = await client.get(f"{normalized_base}/models", headers=headers)
+
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        if not (200 <= resp.status_code < 300):
+            return OrgEndpointModelsResponse(
+                ok=False,
+                models=[],
+                latency_ms=latency_ms,
+                message=_redact_secret(
+                    f"Endpoint returned HTTP {resp.status_code} for /models.",
+                    api_key,
+                ),
+            )
+
+        try:
+            body = resp.json()
+        except ValueError:
+            return OrgEndpointModelsResponse(
+                ok=False,
+                models=[],
+                latency_ms=latency_ms,
+                message="Endpoint returned non-JSON response for /models.",
+            )
+
+        models = _extract_model_ids_from_payload(body)
+        if not models:
+            return OrgEndpointModelsResponse(
+                ok=False,
+                models=[],
+                latency_ms=latency_ms,
+                message="Connected, but endpoint returned no model entries.",
+            )
+
+        return OrgEndpointModelsResponse(
+            ok=True,
+            models=models,
+            latency_ms=latency_ms,
+            message=f"Found {len(models)} available model{'s' if len(models) != 1 else ''}.",
+        )
+    except httpx.TimeoutException:
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        return OrgEndpointModelsResponse(
+            ok=False,
+            models=[],
+            latency_ms=latency_ms,
+            message="Model query timed out after 8 seconds.",
+        )
+    except httpx.HTTPError as exc:
+        latency_ms = int((time.perf_counter() - started) * 1000)
+        return OrgEndpointModelsResponse(
+            ok=False,
+            models=[],
+            latency_ms=latency_ms,
+            message=_redact_secret(
+                f"Could not query endpoint: {type(exc).__name__}", api_key
+            ),
+        )
+
+
 async def test_org_ai_connection(
     db: Session,
     org_id: str,
@@ -987,21 +1155,7 @@ async def test_org_ai_connection(
     assert base_url is not None
 
     try:
-        validated_url = validate_endpoint_url(base_url)
-        if not validated_url:
-            raise ValueError("A valid endpoint URL is required.")
-        parsed = urlparse(validated_url)
-        hostname = (parsed.hostname or "").strip()
-        port = parsed.port or (443 if parsed.scheme.lower() == "https" else 80)
-        addr_info = await asyncio.to_thread(
-            socket.getaddrinfo,
-            hostname,
-            port,
-            type=socket.SOCK_STREAM,
-        )
-        for _family, _socktype, _proto, _canonname, sockaddr in addr_info:
-            ip_str = str(sockaddr[0]).split("%", 1)[0]
-            validate_ip_address(ipaddress.ip_address(ip_str))
+        validated_url = await _validate_and_resolve_ssrf_url(base_url)
     except socket.gaierror:
         return OrgAIConfigTestResponse(
             ok=False,

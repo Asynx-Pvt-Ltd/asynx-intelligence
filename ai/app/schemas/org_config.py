@@ -315,3 +315,29 @@ class OrgAIConfigTestResponse(BaseModel):
     provider: str
     latency_ms: int
     message: str
+
+
+class OrgEndpointModelsRequest(BaseModel):
+    """Request body for querying available models from a custom/private endpoint."""
+
+    endpoint_id: Optional[str] = None
+    api_key: Optional[str] = Field(
+        default=None,
+        description="Optional token override; '' ignores saved key, None reuses saved endpoint key if same origin.",
+    )
+    base_url: Optional[str] = None
+
+    @field_validator("base_url", mode="before")
+    @classmethod
+    def _validate_models_url(cls, v: Optional[str]) -> Optional[str]:
+        validated = validate_endpoint_url(v)
+        return None if validated == "" else validated
+
+
+class OrgEndpointModelsResponse(BaseModel):
+    """Discovered model IDs returned by a custom/private OpenAI-compatible endpoint."""
+
+    ok: bool
+    models: List[str] = Field(default_factory=list)
+    latency_ms: int
+    message: str

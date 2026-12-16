@@ -8,6 +8,7 @@ from app.core.db import get_db
 from app.core.org_ai_config import (
     build_org_config_response,
     delete_org_ai_config,
+    discover_org_endpoint_models,
     test_org_ai_connection,
     upsert_org_ai_config,
     verify_org_ai_update_before_save,
@@ -17,6 +18,8 @@ from app.schemas.org_config import (
     OrgAIConfigTestRequest,
     OrgAIConfigTestResponse,
     OrgAIConfigUpdate,
+    OrgEndpointModelsRequest,
+    OrgEndpointModelsResponse,
 )
 
 router = APIRouter(prefix="/org/ai-config", tags=["Organization AI Config"])
@@ -81,6 +84,20 @@ async def test_org_config(
 ) -> OrgAIConfigTestResponse:
     """Test live connectivity for an organization's AI provider without exposing secrets."""
     return await test_org_ai_connection(
+        db=db,
+        org_id=tenant.org_id,
+        payload=payload,
+    )
+
+
+@router.post("/models", response_model=OrgEndpointModelsResponse)
+async def list_endpoint_models(
+    payload: OrgEndpointModelsRequest,
+    tenant: TenantContext = Depends(require_org_admin),
+    db: Session = Depends(get_db),
+) -> OrgEndpointModelsResponse:
+    """Auto-query available models from a custom/private OpenAI-compatible endpoint."""
+    return await discover_org_endpoint_models(
         db=db,
         org_id=tenant.org_id,
         payload=payload,
