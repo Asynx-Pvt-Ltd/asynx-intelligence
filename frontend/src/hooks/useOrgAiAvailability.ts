@@ -3,8 +3,9 @@
 import { useAuth, useSession } from '@clerk/nextjs';
 import { useCallback, useEffect, useMemo } from 'react';
 import {
+	buildAvailableChatModelGroups,
+	buildFlatChatModels,
 	DEFAULT_CHAT_MODEL,
-	FLAT_CHAT_MODELS,
 	type ChatModelId,
 	type ChatModelProvider,
 } from '@/src/constants/chat/chatModels.constants';
@@ -21,7 +22,7 @@ const ALL_DISABLED_PROVIDERS: AvailableProvidersSummary = {
 
 /**
  * Exposes verified provider/model availability for the currently active Clerk
- * organization so selectors can disable unconfigured models cleanly.
+ * organization so selectors display only org-approved models or the Sandbox baseline.
  */
 export function useOrgAiAvailability() {
 	const { isLoaded, isSignedIn, orgId } = useAuth();
@@ -56,15 +57,30 @@ export function useOrgAiAvailability() {
 		[activeConfig],
 	);
 
+	const modelGroups = useMemo(
+		() => buildAvailableChatModelGroups(activeConfig),
+		[activeConfig],
+	);
+
+	const availableModels = useMemo(
+		() => buildFlatChatModels(activeConfig),
+		[activeConfig],
+	);
+
 	const isProviderAvailable = useCallback(
 		(provider: ChatModelProvider): boolean => {
 			if (!activeConfig) return false;
+			if (activeConfig.is_sandbox) {
+				return provider === 'OPENAI';
+			}
 			switch (provider) {
 				case 'OPENAI':
 					return available.openai;
 				case 'ANTHROPIC':
 					return available.anthropic;
-				case 'PRIVATE':
+				case 'XAI':
+					return available.xai;
+				case 'CUSTOM':
 					return available.private;
 			}
 		},
@@ -74,20 +90,21 @@ export function useOrgAiAvailability() {
 	const isModelAvailable = useCallback(
 		(modelId: ChatModelId): boolean => {
 			if (!activeConfig) return false;
-			const meta = FLAT_CHAT_MODELS.find((m) => m.value === modelId);
-			if (!meta) return false;
-			return isProviderAvailable(meta.provider);
+			return availableModels.some((m) => m.value === modelId);
 		},
-		[activeConfig, isProviderAvailable],
+		[activeConfig, availableModels],
 	);
 
 	const firstAvailableModel = useMemo<ChatModelId>(() => {
 		if (!activeConfig) return DEFAULT_CHAT_MODEL;
-		const enabled = FLAT_CHAT_MODELS.find((m) =>
-			isProviderAvailable(m.provider),
-		);
-		return enabled ? enabled.value : DEFAULT_CHAT_MODEL;
-	}, [activeConfig, isProviderAvailable]);
+		if (
+			activeConfig.default_model &&
+			availableModels.some((m) => m.value === activeConfig.default_model)
+		) {
+			return activeConfig.default_model;
+		}
+		return availableModels[0]?.value ?? DEFAULT_CHAT_MODEL;
+	}, [activeConfig, availableModels]);
 
 	return {
 		config: activeConfig,
@@ -96,6 +113,8 @@ export function useOrgAiAvailability() {
 		isSandbox: activeConfig?.is_sandbox ?? true,
 		isAdmin: activeConfig?.is_admin ?? false,
 		available,
+		modelGroups,
+		availableModels,
 		isProviderAvailable,
 		isModelAvailable,
 		firstAvailableModel,

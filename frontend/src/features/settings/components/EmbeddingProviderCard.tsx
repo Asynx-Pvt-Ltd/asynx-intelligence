@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check } from 'lucide-react';
 import type {
 	OrgAiTestProviderId,
@@ -22,13 +23,12 @@ const EMBEDDING_OPTIONS: ReadonlyArray<{
 	{
 		value: 'openai',
 		label: 'OpenAI Embeddings',
-		description: 'text-embedding-3-small via organization or sandbox OpenAI key',
+		description: 'text-embedding-3-small via OpenAI key',
 	},
 	{
 		value: 'private',
-		label: 'Private Endpoint Embeddings',
-		description:
-			'Route document vectorization to your self-hosted OpenAI-compatible server',
+		label: 'Custom Embedding Endpoint',
+		description: 'Self-hosted OpenAI-compatible /embeddings',
 	},
 ];
 
@@ -61,10 +61,10 @@ export function EmbeddingProviderCard({
 		<Card>
 			<div className="border-b border-border px-5 py-3.5">
 				<p className="text-[13px] font-medium text-foreground">
-					Embedding Provider
+					Embeddings
 				</p>
 				<p className="mt-0.5 text-[11.5px] text-muted-foreground">
-					Select how uploaded PDF chunks are embedded into PGVector
+					Vectorization provider for uploaded PDFs
 				</p>
 			</div>
 
@@ -108,66 +108,81 @@ export function EmbeddingProviderCard({
 					})}
 				</div>
 
-				{embeddingProvider === 'private' && (
-					<div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-						<div className="flex flex-wrap items-center justify-between gap-2">
-							<div>
-								<p className="text-[12.5px] font-medium text-foreground">
-									Private Embedding Server
-								</p>
-								<p className="text-[11px] text-muted-foreground">
-									OpenAI-compatible <code className="font-mono">/embeddings</code>{' '}
-									endpoint for local or VPC document indexing
-								</p>
-							</div>
-							<TestConnectionButton
-								testing={testingProvider === 'private_embedding'}
-								disabled={disabled || !privateEmbeddingBaseUrl.trim()}
-								onClick={onTestPrivateEmbedding}
-							/>
-						</div>
+				<AnimatePresence initial={false}>
+					{embeddingProvider === 'private' && (
+						<motion.div
+							initial={{ opacity: 0, height: 0 }}
+							animate={{ opacity: 1, height: 'auto' }}
+							exit={{ opacity: 0, height: 0 }}
+							transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+							className="overflow-hidden"
+						>
+							<div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<div>
+										<p className="text-[12.5px] font-medium text-foreground">
+											Custom Embedding Server
+										</p>
+										<p className="text-[11px] text-muted-foreground">
+											OpenAI-compatible <code className="font-mono">/embeddings</code>
+										</p>
+									</div>
+									<TestConnectionButton
+										testing={testingProvider === 'private_embedding'}
+										disabled={disabled || !privateEmbeddingBaseUrl.trim()}
+										onClick={onTestPrivateEmbedding}
+									/>
+								</div>
 
-						<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-							<div>
-								<label
-									htmlFor="private-embedding-base-url"
-									className="block text-[12px] font-medium text-foreground mb-1.5"
-								>
-									Embedding Base URL
-								</label>
-								<input
-									id="private-embedding-base-url"
-									type="url"
-									value={privateEmbeddingBaseUrl}
-									onChange={(e) => onBaseUrlChange(e.target.value)}
-									placeholder="http://localhost:8090/embed/v1"
-									disabled={disabled}
-									className={cn(settingsInputClass, 'font-mono text-[12.5px]')}
-								/>
-							</div>
+								<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+									<div>
+										<label
+											htmlFor="private-embedding-base-url"
+											className="block text-[12px] font-medium text-foreground mb-1"
+										>
+											Base URL
+										</label>
+										<input
+											id="private-embedding-base-url"
+											type="url"
+											value={privateEmbeddingBaseUrl}
+											onChange={(e) => onBaseUrlChange(e.target.value)}
+											placeholder="http://localhost:8090/embed/v1"
+											disabled={disabled}
+											className={cn(
+												settingsInputClass,
+												'font-mono text-[12.5px]',
+											)}
+										/>
+									</div>
 
-							<div>
-								<label
-									htmlFor="private-embedding-model"
-									className="block text-[12px] font-medium text-foreground mb-1.5"
-								>
-									Embedding Model ID
-								</label>
-								<input
-									id="private-embedding-model"
-									type="text"
-									value={privateEmbeddingModel}
-									onChange={(e) => onModelChange(e.target.value)}
-									placeholder="Qwen3-Embedding-0.6B-4bit-DWQ"
-									disabled={disabled}
-									className={cn(settingsInputClass, 'font-mono text-[12.5px]')}
-								/>
-							</div>
-						</div>
+									<div>
+										<label
+											htmlFor="private-embedding-model"
+											className="block text-[12px] font-medium text-foreground mb-1"
+										>
+											Model ID
+										</label>
+										<input
+											id="private-embedding-model"
+											type="text"
+											value={privateEmbeddingModel}
+											onChange={(e) => onModelChange(e.target.value)}
+											placeholder="Qwen3-Embedding-0.6B-4bit-DWQ"
+											disabled={disabled}
+											className={cn(
+												settingsInputClass,
+												'font-mono text-[12.5px]',
+											)}
+										/>
+									</div>
+								</div>
 
-						<TestResultFeedback result={testResult} />
-					</div>
-				)}
+								<TestResultFeedback result={testResult} />
+							</div>
+						</motion.div>
+					)}
+				</AnimatePresence>
 			</div>
 		</Card>
 	);

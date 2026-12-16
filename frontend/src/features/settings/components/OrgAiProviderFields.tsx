@@ -1,7 +1,7 @@
 'use client';
 
-import { CheckCircle2, Eye, EyeOff, Loader2, X, XCircle } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Lock, RotateCw, X, XCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import type {
 	OrgAiTestResponse,
 	SandboxUsageSummary,
@@ -38,7 +38,7 @@ export function TestConnectionButton({
 			)}
 		>
 			{testing && <Loader2 className="h-3 w-3 animate-spin" />}
-			<span>{testing ? 'Testing…' : 'Test Connection'}</span>
+			<span>{testing ? 'Testing…' : 'Test'}</span>
 		</button>
 	);
 }
@@ -104,7 +104,26 @@ export function MaskedSecretInput({
 	compact?: boolean;
 }) {
 	const [revealed, setRevealed] = useState(false);
+	const [isRotating, setIsRotating] = useState(false);
+	const prevValueRef = useRef(value);
 	const isConfigured = Boolean(maskedValue) && !markedForClear;
+
+	useEffect(() => {
+		if (prevValueRef.current !== '' && value === '') {
+			setIsRotating(false);
+			setRevealed(false);
+		}
+		prevValueRef.current = value;
+	}, [value]);
+
+	useEffect(() => {
+		if (markedForClear) {
+			setIsRotating(false);
+			setRevealed(false);
+		}
+	}, [markedForClear]);
+
+	const showLockedMask = isConfigured && !isRotating && !value;
 
 	return (
 		<div className={compact ? undefined : 'px-5 py-4'}>
@@ -120,7 +139,7 @@ export function MaskedSecretInput({
 						>
 							{label}
 						</label>
-						{isConfigured && (
+						{isConfigured && isRotating && (
 							<span className="inline-flex items-center rounded-md border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground">
 								{maskedValue}
 							</span>
@@ -141,59 +160,105 @@ export function MaskedSecretInput({
 				{rightAction}
 			</div>
 
-			<div className="flex items-center gap-2">
-				<div className="relative flex-1">
-					<input
-						id={id}
-						type={revealed ? 'text' : 'password'}
-						autoComplete="off"
-						spellCheck={false}
-						value={value}
-						onChange={(e) => onChange(e.target.value)}
-						placeholder={
-							markedForClear
-								? 'Enter new key or save to remove'
-								: isConfigured
-									? 'Configured — enter new value to rotate'
-									: placeholder
-						}
-						disabled={disabled}
-						className={cn(settingsInputClass, 'pr-9 font-mono text-[12.5px]')}
-					/>
-					<button
-						type="button"
-						onClick={() => setRevealed((prev) => !prev)}
-						disabled={disabled}
-						aria-label={revealed ? `Hide ${label}` : `Reveal ${label}`}
-						className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-					>
-						{revealed ? (
-							<EyeOff className="h-3.5 w-3.5" />
-						) : (
-							<Eye className="h-3.5 w-3.5" />
-						)}
-					</button>
-				</div>
+			{showLockedMask ? (
+				<div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/35 px-3 py-1.5 min-h-[36px]">
+					<div className="flex items-center gap-2 min-w-0">
+						<Lock className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+						<span className="text-[12px] text-muted-foreground shrink-0">
+							Saved
+						</span>
+						<span className="inline-flex items-center rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[11.5px] text-foreground truncate">
+							{maskedValue}
+						</span>
+					</div>
 
-				{(maskedValue || markedForClear) && !value && (
-					<button
-						type="button"
-						onClick={onToggleClear}
-						disabled={disabled}
-						title={markedForClear ? 'Keep existing credential' : 'Remove credential'}
-						className={cn(
-							'inline-flex h-9 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-medium cursor-pointer transition-colors',
-							'disabled:cursor-not-allowed disabled:opacity-50',
-							markedForClear
-								? 'border-border bg-background text-foreground hover:bg-muted'
-								: 'border-border bg-background text-muted-foreground hover:border-destructive/40 hover:text-destructive',
+					<div className="flex items-center gap-1.5 shrink-0">
+						<button
+							type="button"
+							onClick={() => setIsRotating(true)}
+							disabled={disabled}
+							className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11.5px] font-medium text-foreground hover:border-primary-border hover:text-primary cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							<RotateCw className="h-3 w-3" />
+							<span>Rotate</span>
+						</button>
+						<button
+							type="button"
+							onClick={onToggleClear}
+							disabled={disabled}
+							title="Remove credential"
+							className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-background px-2 text-[11.5px] font-medium text-muted-foreground hover:border-destructive/40 hover:text-destructive cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							<X className="h-3 w-3" />
+							<span>Clear</span>
+						</button>
+					</div>
+				</div>
+			) : (
+				<div className="flex items-center gap-2">
+					<div className="relative flex-1">
+						<input
+							id={id}
+							type={revealed ? 'text' : 'password'}
+							autoComplete="off"
+							spellCheck={false}
+							value={value}
+							onChange={(e) => onChange(e.target.value)}
+							placeholder={
+								markedForClear
+									? 'Enter new key or save to remove'
+									: isRotating
+										? 'Enter new key to replace saved key'
+										: placeholder
+							}
+							disabled={disabled}
+							className={cn(settingsInputClass, 'pr-9 font-mono text-[12.5px]')}
+						/>
+						{value.length > 0 && (
+							<button
+								type="button"
+								onClick={() => setRevealed((prev) => !prev)}
+								disabled={disabled}
+								aria-label={revealed ? `Hide unsaved ${label}` : `Preview unsaved ${label}`}
+								className="absolute right-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:text-foreground cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+							>
+								{revealed ? (
+									<EyeOff className="h-3.5 w-3.5" />
+								) : (
+									<Eye className="h-3.5 w-3.5" />
+								)}
+							</button>
 						)}
-					>
-						{!markedForClear && <X className="h-3.5 w-3.5" />}
-						<span>{markedForClear ? 'Undo' : 'Clear'}</span>
-					</button>
-				)}
-			</div>
+					</div>
+
+					{isRotating && (
+						<button
+							type="button"
+							onClick={() => {
+								onChange('');
+								setIsRotating(false);
+								setRevealed(false);
+							}}
+							disabled={disabled}
+							className="inline-flex h-9 items-center rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium text-muted-foreground hover:text-foreground cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							Cancel
+						</button>
+					)}
+
+					{markedForClear && !value && (
+						<button
+							type="button"
+							onClick={onToggleClear}
+							disabled={disabled}
+							title="Keep existing credential"
+							className="inline-flex h-9 items-center gap-1 rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:bg-muted cursor-pointer transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+						>
+							<span>Undo</span>
+						</button>
+					)}
+				</div>
+			)}
 
 			<TestResultFeedback result={testResult} />
 		</div>
@@ -256,12 +321,12 @@ export function SandboxUsageCard({
 			<div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3.5">
 				<div>
 					<p className="text-[13px] font-medium text-foreground">
-						Active Execution Tier
+						Execution Tier
 					</p>
 					<p className="mt-0.5 text-[11.5px] text-muted-foreground">
 						{isSandbox
-							? 'Requests run on the managed evaluation sandbox with daily organization limits.'
-							: 'Requests route directly through your organization-configured provider credentials.'}
+							? 'Managed GPT-5 Mini evaluation limits'
+							: 'Routed via organization credentials'}
 					</p>
 				</div>
 
@@ -279,9 +344,7 @@ export function SandboxUsageCard({
 							isSandbox ? 'bg-primary' : 'bg-emerald-500',
 						)}
 					/>
-					{isSandbox
-						? 'Managed Evaluation Sandbox'
-						: 'Organization Credentials Active'}
+					{isSandbox ? 'Evaluation Sandbox' : 'Org Credentials'}
 				</span>
 			</div>
 

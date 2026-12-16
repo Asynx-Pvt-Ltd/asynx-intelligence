@@ -1,18 +1,31 @@
 import {
+	buildFlatChatModels,
 	DEFAULT_CHAT_MODEL,
-	FLAT_CHAT_MODELS,
 	type ChatModelId,
 } from '@/src/constants/chat/chatModels.constants';
+import type { OrgAiConfigResponse } from '@/src/features/settings/types/orgAiConfig';
 
 const STORAGE_KEY = 'asynx-default-model';
 const LEGACY_STORAGE_KEY = 'vela-default-model';
+const RETIRED_MODEL_IDS = new Set(['gpt-5.1', 'private:default']);
 
 /**
- * Type guard verifying a string is one of the configured chat model IDs.
+ * Type guard verifying a string is a valid non-retired chat model ID.
+ * When `config` is provided, verifies the model is enabled in the org's catalog.
  */
-export function isValidChatModelId(value: string | null | undefined): value is ChatModelId {
+export function isValidChatModelId(
+	value: string | null | undefined,
+	config?: OrgAiConfigResponse | null,
+): value is ChatModelId {
 	if (!value) return false;
-	return FLAT_CHAT_MODELS.some((m) => m.value === value);
+	const trimmed = value.trim();
+	if (!trimmed || trimmed.length > 160 || RETIRED_MODEL_IDS.has(trimmed)) {
+		return false;
+	}
+	if (config) {
+		return buildFlatChatModels(config).some((m) => m.value === trimmed);
+	}
+	return true;
 }
 
 /**

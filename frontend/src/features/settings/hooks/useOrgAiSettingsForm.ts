@@ -12,13 +12,19 @@ import {
 	buildOrgAiTestPayload,
 	buildOrgAiUpdatePayload,
 	type ClearedSecrets,
+	createEmptyCustomEndpoint,
+	type CustomEndpointFormItem,
 	EMPTY_ORG_AI_FORM,
 	formFromOrgAiConfig,
+	getCustomEndpointTestKey,
+	getDuplicateCustomModelIds,
+	getIncompleteModelProviders,
 	getModifiedProvidersRequiringVerification,
 	hasIncompletePrivateLlmConfig,
 	INITIAL_CLEARED_SECRETS,
 	isOrgAiFormDirty,
 	type OrgAiFormState,
+	type OrgAiTestKey,
 } from '@/src/features/settings/lib/orgAiFormUtils';
 import type {
 	OrgAiConfigResponse,
@@ -31,40 +37,35 @@ type SaveFeedback = { type: 'success' | 'error'; message: string } | null;
 
 const SECRET_CLEAR_TO_FIELD: Record<
 	keyof ClearedSecrets,
-	'openaiApiKey' | 'anthropicApiKey' | 'xaiApiKey' | 'privateLlmApiKey'
+	'openaiApiKey' | 'anthropicApiKey' | 'xaiApiKey'
 > = {
 	openai: 'openaiApiKey',
 	anthropic: 'anthropicApiKey',
 	xai: 'xaiApiKey',
-	privateKey: 'privateLlmApiKey',
 };
 
 function stripVerifiedProviders(
-	prev: Partial<Record<OrgAiTestProviderId, boolean>>,
+	prev: Partial<Record<OrgAiTestKey, boolean>>,
 	fields: Array<keyof OrgAiFormState>,
-): Partial<Record<OrgAiTestProviderId, boolean>> {
+): Partial<Record<OrgAiTestKey, boolean>> {
 	const next = { ...prev };
-	if (fields.includes('openaiApiKey')) delete next.openai;
+	if (fields.includes('openaiApiKey') || fields.includes('openaiModel')) {
+		delete next.openai;
+	}
 	if (
 		fields.includes('anthropicApiKey') ||
-		fields.includes('anthropicBaseUrl')
+		fields.includes('anthropicBaseUrl') ||
+		fields.includes('anthropicModel')
 	) {
 		delete next.anthropic;
 	}
-	if (fields.includes('xaiApiKey')) delete next.xai;
-	if (
-		fields.includes('privateLlmBaseUrl') ||
-		fields.includes('privateLlmModel') ||
-		fields.includes('privateLlmApiKey')
-	) {
-		delete next.private;
+	if (fields.includes('xaiApiKey') || fields.includes('xaiModel')) {
+		delete next.xai;
 	}
 	if (
 		fields.includes('embeddingProvider') ||
 		fields.includes('privateEmbeddingBaseUrl') ||
-		fields.includes('privateEmbeddingModel') ||
-		fields.includes('privateLlmBaseUrl') ||
-		fields.includes('privateLlmApiKey')
+		fields.includes('privateEmbeddingModel')
 	) {
 		delete next.private_embedding;
 	}
@@ -86,13 +87,12 @@ export function useOrgAiSettingsForm() {
 	const [reverting, setReverting] = useState(false);
 	const [confirmRevert, setConfirmRevert] = useState(false);
 	const [saveFeedback, setSaveFeedback] = useState<SaveFeedback>(null);
-	const [testingProvider, setTestingProvider] =
-		useState<OrgAiTestProviderId | null>(null);
+	const [testingKey, setTestingKey] = useState<OrgAiTestKey | null>(null);
 	const [testResults, setTestResults] = useState<
-		Partial<Record<OrgAiTestProviderId, OrgAiTestResponse>>
+		Partial<Record<OrgAiTestKey, OrgAiTestResponse>>
 	>({});
 	const [verifiedProviders, setVerifiedProviders] = useState<
-		Partial<Record<OrgAiTestProviderId, boolean>>
+		Partial<Record<OrgAiTestKey, boolean>>
 	>({});
 
 	const setSharedOrgConfig = useOrgAiConfigStore((s) => s.setConfig);
@@ -150,13 +150,32 @@ export function useOrgAiSettingsForm() {
 		() => hasIncompletePrivateLlmConfig(form),
 		[form],
 	);
+	const duplicateCustomModels = useMemo(
+		() => getDuplicateCustomModelIds(form),
+		[form],
+	);
+	const incompleteModels = useMemo(
+		() => getIncompleteModelProviders(config, form, cleared),
+		[config, form, cleared],
+	);
 	const pendingVerification = useMemo(
 		() =>
 			getModifiedProvidersRequiringVerification(config, form).filter(
-				(provider) => !verifiedProviders[provider],
+				(key) => !verifiedProviders[key],
 			),
 		[config, form, verifiedProviders],
 	);
+
+	const testingProvider: OrgAiTestProviderId | null = useMemo(() => {
+		if (!testingKey) return null;
+		if (testingKey.startsWith('private:')) return 'private';
+		return testingKey as OrgAiTestProviderId;
+	}, [testingKey]);
+
+	const testingEndpointId: string | null = useMemo(() => {
+		if (!testingKey || !testingKey.startsWith('private:')) return null;
+		return testingKey.slice('private:'.length);
+	}, [testingKey]);
 
 	const patchForm = useCallback((partial: Partial<OrgAiFormState>) => {
 		const fields = Object.keys(partial) as Array<keyof OrgAiFormState>;
@@ -167,11 +186,7 @@ export function useOrgAiSettingsForm() {
 
 	const handleSecretChange = useCallback(
 		(
-			field:
-				| 'openaiApiKey'
-				| 'anthropicApiKey'
-				| 'xaiApiKey'
-				| 'privateLlmApiKey',
+			field: 'openaiApiKey' | 'anthropicApiKey' | 'xaiApiKey',
 			clearKey: keyof ClearedSecrets,
 			val: string,
 		) => {
@@ -191,29 +206,122 @@ export function useOrgAiSettingsForm() {
 		setCleared((prev) => ({ ...prev, [key]: !prev[key] }));
 	}, []);
 
-	const handleTest = async (provider: OrgAiTestProviderId) => {
-		setTestingProvider(provider);
-		setTestResults((prev) => ({ ...prev, [provider]: undefined }));
-		setVerifiedProviders((prev) => ({ ...prev, [provider]: false }));
+	const addCustomEndpoint = useCallback(() => {
+		setSaveFeedback(null);
+		setForm((prev) => ({
+			...prev,
+			customEndpoints: [...prev.customEndpoints, createEmptyCustomEndpoint()],
+		}));
+	}, []);
+
+	const removeCustomEndpoint = useCallback((endpointId: string) => {
+		const testKey = getCustomEndpointTestKey(endpointId);
+		setSaveFeedback(null);
+		setVerifiedProviders((prev) => {
+			const next = { ...prev };
+			delete next[testKey];
+			return next;
+		});
+		setTestResults((prev) => {
+			const next = { ...prev };
+			delete next[testKey];
+			return next;
+		});
+		setForm((prev) => ({
+			...prev,
+			customEndpoints: prev.customEndpoints.filter((ep) => ep.id !== endpointId),
+		}));
+	}, []);
+
+	const updateCustomEndpoint = useCallback(
+		(
+			endpointId: string,
+			partial: Partial<Pick<CustomEndpointFormItem, 'name' | 'baseUrl' | 'models'>>,
+		) => {
+			setSaveFeedback(null);
+			if (partial.baseUrl !== undefined || partial.models !== undefined) {
+				const testKey = getCustomEndpointTestKey(endpointId);
+				setVerifiedProviders((prev) => {
+					const next = { ...prev };
+					delete next[testKey];
+					if (partial.baseUrl !== undefined) {
+						delete next.private_embedding;
+					}
+					return next;
+				});
+			}
+			setForm((prev) => ({
+				...prev,
+				customEndpoints: prev.customEndpoints.map((ep) =>
+					ep.id === endpointId ? { ...ep, ...partial } : ep,
+				),
+			}));
+		},
+		[],
+	);
+
+	const handleCustomEndpointSecretChange = useCallback(
+		(endpointId: string, val: string) => {
+			const testKey = getCustomEndpointTestKey(endpointId);
+			setSaveFeedback(null);
+			setVerifiedProviders((prev) => {
+				const next = { ...prev };
+				delete next[testKey];
+				delete next.private_embedding;
+				return next;
+			});
+			setForm((prev) => ({
+				...prev,
+				customEndpoints: prev.customEndpoints.map((ep) =>
+					ep.id === endpointId
+						? { ...ep, apiKey: val, clearedKey: false }
+						: ep,
+				),
+			}));
+		},
+		[],
+	);
+
+	const toggleClearCustomEndpointKey = useCallback((endpointId: string) => {
+		const testKey = getCustomEndpointTestKey(endpointId);
+		setSaveFeedback(null);
+		setVerifiedProviders((prev) => {
+			const next = { ...prev };
+			delete next[testKey];
+			delete next.private_embedding;
+			return next;
+		});
+		setForm((prev) => ({
+			...prev,
+			customEndpoints: prev.customEndpoints.map((ep) =>
+				ep.id === endpointId ? { ...ep, clearedKey: !ep.clearedKey } : ep,
+			),
+		}));
+	}, []);
+
+	const handleTest = async (testKey: OrgAiTestKey) => {
+		setTestingKey(testKey);
+		setTestResults((prev) => ({ ...prev, [testKey]: undefined }));
+		setVerifiedProviders((prev) => ({ ...prev, [testKey]: false }));
 		try {
-			const res = await testOrgAiConfig(buildOrgAiTestPayload(provider, form));
-			setTestResults((prev) => ({ ...prev, [provider]: res }));
+			const res = await testOrgAiConfig(buildOrgAiTestPayload(testKey, form));
+			setTestResults((prev) => ({ ...prev, [testKey]: res }));
 			if (res.ok) {
-				setVerifiedProviders((prev) => ({ ...prev, [provider]: true }));
+				setVerifiedProviders((prev) => ({ ...prev, [testKey]: true }));
 			}
 		} catch (err) {
 			setTestResults((prev) => ({
 				...prev,
-				[provider]: {
+				[testKey]: {
 					ok: false,
-					provider,
+					provider: testKey.startsWith('private:') ? 'private' : testKey,
 					latency_ms: 0,
 					detail:
 						err instanceof Error ? err.message : 'Connection test failed.',
 				},
 			}));
 		} finally {
-			setTestingProvider(null);
+			setTestingKey(null);
 		}
 	};
 
@@ -224,6 +332,8 @@ export function useOrgAiSettingsForm() {
 			saving ||
 			reverting ||
 			incompletePrivate ||
+			duplicateCustomModels.length > 0 ||
+			incompleteModels.length > 0 ||
 			pendingVerification.length > 0
 		) {
 			return;
@@ -233,7 +343,7 @@ export function useOrgAiSettingsForm() {
 		setConfirmRevert(false);
 		try {
 			const updated = await updateOrgAiConfig(
-				buildOrgAiUpdatePayload(form, cleared),
+				buildOrgAiUpdatePayload(form, cleared, config),
 			);
 			setConfig(updated);
 			setSharedOrgConfig(updated, orgId);
@@ -299,16 +409,25 @@ export function useOrgAiSettingsForm() {
 		confirmRevert,
 		setConfirmRevert,
 		saveFeedback,
+		testingKey,
 		testingProvider,
+		testingEndpointId,
 		testResults,
 		isAdmin,
 		isDirty,
 		incompletePrivate,
+		duplicateCustomModels,
+		incompleteModels,
 		pendingVerification,
 		loadConfig,
 		patchForm,
 		handleSecretChange,
 		toggleCleared,
+		addCustomEndpoint,
+		removeCustomEndpoint,
+		updateCustomEndpoint,
+		handleCustomEndpointSecretChange,
+		toggleClearCustomEndpointKey,
 		handleTest,
 		handleSave,
 		handleRevertToSandbox,

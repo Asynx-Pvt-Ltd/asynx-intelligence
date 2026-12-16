@@ -1,6 +1,7 @@
 'use client';
 
 import { useClerk, useOrganization, useUser } from '@clerk/nextjs';
+import { motion } from 'framer-motion';
 import { cn } from '@/src/lib/utils';
 import { Card, Row, SectionHeader } from './SettingsPrimitives';
 
@@ -11,18 +12,15 @@ export default function AccountSection() {
 
 	return (
 		<section>
-			<SectionHeader
-				title="Account"
-				description="Your profile and organization details"
-			/>
+			<SectionHeader title="Account" />
 			<Card>
-				<div className="flex items-center gap-4 px-5 py-4 border-b border-border">
+				<div className="flex items-center gap-4 px-5 py-4 border-b border-border/60 last:border-0">
 					{user?.imageUrl ? (
 						// eslint-disable-next-line @next/next/no-img-element
 						<img
 							src={user.imageUrl}
 							alt={user.fullName ?? ''}
-							className="h-10 w-10 rounded-full ring-1 ring-border"
+							className="h-10 w-10 rounded-full ring-1 ring-border/70"
 						/>
 					) : (
 						<div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary text-primary-foreground text-sm font-semibold">
@@ -33,21 +31,22 @@ export default function AccountSection() {
 						<p className="text-[14px] font-semibold text-foreground truncate">
 							{user?.fullName ?? '—'}
 						</p>
-						<p className="text-[12px] text-muted-foreground truncate">
+						<p className="text-[12px] text-muted-foreground/80 truncate">
 							{user?.primaryEmailAddress?.emailAddress ?? '—'}
 						</p>
 					</div>
-					<button
+					<motion.button
 						type="button"
+						whileTap={{ scale: 0.97 }}
 						onClick={() => openUserProfile()}
 						className={cn(
 							'inline-flex items-center rounded-lg px-3 py-1.5 cursor-pointer',
-							'border border-border bg-background text-[12px] font-medium text-foreground',
-							'hover:border-primary-border hover:text-primary transition-colors duration-150',
+							'border border-border/70 bg-background/80 text-[12px] font-medium text-foreground',
+							'hover:border-primary/40 hover:text-primary transition-colors duration-150',
 						)}
 					>
 						Manage
-					</button>
+					</motion.button>
 				</div>
 
 				{organization && (

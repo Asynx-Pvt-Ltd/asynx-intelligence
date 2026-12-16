@@ -2,55 +2,65 @@
 
 import { ArrowUpRight, Check, Lock } from 'lucide-react';
 import Link from 'next/link';
-import { CHAT_MODELS } from '@/src/constants/chat/chatModels.constants';
 import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
+import {
+	getCustodyMeta,
+	getProviderCustodyTier,
+} from '@/src/lib/custodyStatus';
 import { cn } from '@/src/lib/utils';
 import { Card, SectionHeader } from './SettingsPrimitives';
 
 export default function DefaultModelSection() {
 	const { defaultModel, saveDefaultModel: handleModelChange } =
 		useDefaultModelPreference();
-	const { isLoaded, isProviderAvailable, config } = useOrgAiAvailability();
+	const { isLoaded, isAdmin, modelGroups, isProviderAvailable, config } =
+		useOrgAiAvailability();
 
 	return (
 		<section>
 			<SectionHeader
 				title="Default model"
-				description="Selected automatically when starting a new conversation"
+				description="Starting model for new threads"
 			/>
 			<Card>
 				<div className="divide-y divide-border">
-					{CHAT_MODELS.map((group) => {
+					{modelGroups.map((group) => {
 						const groupAvailable =
 							!isLoaded || isProviderAvailable(group.provider);
+						const tier = getProviderCustodyTier(group.provider, config);
+						const tierMeta = getCustodyMeta(tier, isAdmin);
 
 						return (
-							<div key={group.provider}>
-								<div className="flex items-center justify-between px-5 pt-3.5 pb-1.5">
+							<div key={group.groupKey ?? group.provider}>
+								<div className="flex items-center justify-between gap-2 px-5 pt-3.5 pb-1.5">
 									<span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">
-										{group.provider}
+										{group.providerLabel}
 									</span>
-									{isLoaded && !groupAvailable && (
-										<Link
-											href="/settings#ai-providers"
-											className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline underline-offset-2"
-										>
-											<span>Configure in Settings</span>
-											<ArrowUpRight className="h-3 w-3" />
-										</Link>
-									)}
+									{isLoaded &&
+										(!groupAvailable ? (
+											<Link
+												href="#ai-providers"
+												className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline underline-offset-2"
+											>
+												<span>{tierMeta.label}</span>
+												<ArrowUpRight className="h-3 w-3" />
+											</Link>
+										) : (
+											<span
+												className={cn(
+													'inline-flex items-center rounded border px-1.5 py-0 text-[10px] font-medium leading-4',
+													tierMeta.badgeClassName,
+												)}
+											>
+												{tierMeta.label}
+											</span>
+										))}
 								</div>
 								{group.options.map((option) => {
 									const optionDisabled = isLoaded && !groupAvailable;
 									const active =
 										defaultModel === option.value && !optionDisabled;
-									const label =
-										group.provider === 'PRIVATE' &&
-										groupAvailable &&
-										config?.private_llm_model
-											? config.private_llm_model
-											: option.label;
 
 									return (
 										<button
@@ -79,11 +89,11 @@ export default function DefaultModelSection() {
 														active ? 'text-primary' : 'text-foreground',
 													)}
 												>
-													{label}
+													{option.label}
 												</p>
 												<p className="mt-0.5 text-[11.5px] text-muted-foreground">
 													{optionDisabled
-														? 'Not configured — verify credentials in AI Providers below'
+														? 'Locked — verify credentials in AI Providers above'
 														: option.description}
 												</p>
 											</div>

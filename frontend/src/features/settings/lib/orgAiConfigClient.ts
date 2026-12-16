@@ -1,9 +1,11 @@
+import { parseOrgModelIds } from '@/src/constants/chat/chatModels.constants';
 import type {
 	AvailableProvidersSummary,
 	OrgAiConfigResponse,
 	OrgAiConfigUpdateRequest,
 	OrgAiTestRequest,
 	OrgAiTestResponse,
+	OrgCustomEndpoint,
 	OrgEmbeddingProvider,
 	SandboxUsageSummary,
 } from '@/src/features/settings/types/orgAiConfig';
@@ -71,6 +73,65 @@ function normalizeAvailableProviders(
 	};
 }
 
+function normalizeModelList(raw: unknown): string[] {
+	if (typeof raw === 'string') return parseOrgModelIds(raw);
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	const models: string[] = [];
+	for (const item of raw) {
+		if (typeof item !== 'string') continue;
+		for (const parsed of parseOrgModelIds(item)) {
+			if (!seen.has(parsed)) {
+				seen.add(parsed);
+				models.push(parsed);
+			}
+		}
+	}
+	return models;
+}
+
+function normalizeCustomEndpoints(
+	raw: unknown,
+	legacy: {
+		baseUrl: string | null;
+		model: string | null;
+		hasApiKey: boolean;
+		apiKeyMasked: string | null;
+	},
+): OrgCustomEndpoint[] {
+	const endpoints: OrgCustomEndpoint[] = [];
+	if (Array.isArray(raw)) {
+		raw.forEach((entry, idx) => {
+			if (!isRecord(entry)) return;
+			const baseUrl = readOptionalString(entry.base_url) ?? '';
+			const models = normalizeModelList(entry.models);
+			if (!baseUrl && models.length === 0) return;
+			const apiKeyMasked = readOptionalString(entry.api_key_masked);
+			endpoints.push({
+				id: readOptionalString(entry.id) ?? `endpoint-${idx + 1}`,
+				name: readOptionalString(entry.name),
+				base_url: baseUrl,
+				models,
+				has_api_key: readBoolean(entry.has_api_key, Boolean(apiKeyMasked)),
+				api_key_masked: apiKeyMasked,
+			});
+		});
+	}
+
+	if (endpoints.length === 0 && (legacy.baseUrl || legacy.model)) {
+		endpoints.push({
+			id: 'default',
+			name: 'Custom Endpoint',
+			base_url: legacy.baseUrl ?? '',
+			models: parseOrgModelIds(legacy.model),
+			has_api_key: legacy.hasApiKey,
+			api_key_masked: legacy.apiKeyMasked,
+		});
+	}
+
+	return endpoints;
+}
+
 function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 	const r = isRecord(raw) ? raw : {};
 	const openaiMasked = readOptionalString(r.openai_api_key_masked);
@@ -90,7 +151,17 @@ function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 		r.has_private_llm_key,
 		Boolean(privateApiKeyMasked),
 	);
-	const hasPrivateEndpoint = Boolean(privateBaseUrl && privateModel);
+
+	const customEndpoints = normalizeCustomEndpoints(r.custom_endpoints, {
+		baseUrl: privateBaseUrl,
+		model: privateModel,
+		hasApiKey: hasPrivateLlmKey,
+		apiKeyMasked: privateApiKeyMasked,
+	});
+
+	const hasPrivateEndpoint =
+		customEndpoints.some((ep) => Boolean(ep.base_url && ep.models.length > 0)) ||
+		Boolean(privateBaseUrl && privateModel);
 
 	const isSandbox = readBoolean(
 		r.is_sandbox,
@@ -118,15 +189,19 @@ function normalizeConfigResponse(raw: unknown): OrgAiConfigResponse {
 		available_providers: availableProviders,
 		has_openai_key: hasOpenaiKey,
 		openai_api_key_masked: openaiMasked,
+		openai_model: readOptionalString(r.openai_model),
 		has_anthropic_key: hasAnthropicKey,
 		anthropic_api_key_masked: anthropicMasked,
 		anthropic_base_url: readOptionalString(r.anthropic_base_url),
+		anthropic_model: readOptionalString(r.anthropic_model),
 		has_xai_key: hasXaiKey,
 		xai_api_key_masked: xaiMasked,
+		xai_model: readOptionalString(r.xai_model),
 		private_llm_base_url: privateBaseUrl,
 		private_llm_model: privateModel,
 		has_private_llm_key: hasPrivateLlmKey,
 		private_llm_api_key_masked: privateApiKeyMasked,
+		custom_endpoints: customEndpoints,
 		embedding_provider: embeddingProvider,
 		private_embedding_base_url: readOptionalString(r.private_embedding_base_url),
 		private_embedding_model: readOptionalString(r.private_embedding_model),
