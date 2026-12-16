@@ -44,10 +44,10 @@ function VectorStageGraphic({ activeIndex }: { activeIndex: number }) {
 					transition={{ duration: 0.45 }}
 				>
 					{[
-						{ y: 95, label: 'OPENAI · GPT-5.1' },
-						{ y: 165, label: 'ANTHROPIC · SONNET 4.5' },
+						{ y: 95, label: 'OPENAI · ORG MODELS' },
+						{ y: 165, label: 'ANTHROPIC · CLAUDE' },
 						{ y: 235, label: 'XAI · GROK' },
-						{ y: 305, label: 'PRIVATE · MLX / VLLM' },
+						{ y: 305, label: 'CUSTOM · MLX / VLLM' },
 					].map((node, i) => (
 						<g key={node.label}>
 							<text

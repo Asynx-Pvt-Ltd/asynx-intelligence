@@ -47,17 +47,17 @@ export const ARCH_STONES: ArchStone[] = [
 		id: 'left-1',
 		span: 'left',
 		indexLabel: 'L01',
-		shortLabel: 'OpenAI GPT-5',
-		title: 'OpenAI GPT-5.1 & 5 Mini',
+		shortLabel: 'OpenAI BYOK',
+		title: 'OpenAI · Org-Approved Models',
 		marginalia:
-			'Stone 01 · Left Span — Frontier synthesis and rapid structured tool calls routed behind organization-level credentials.',
+			'Stone 01 · Left Span — Frontier synthesis and rapid structured tool calls routed behind organization-selected Model IDs and encrypted keys.',
 	},
 	{
 		id: 'left-2',
 		span: 'left',
 		indexLabel: 'L02',
-		shortLabel: 'Claude Sonnet',
-		title: 'Anthropic Claude Sonnet 4.5',
+		shortLabel: 'Anthropic Claude',
+		title: 'Anthropic Claude · Org-Selected',
 		marginalia:
 			'Stone 02 · Left Span — Long-context technical reasoning with optional custom gateway base URL and native thinking trace visibility.',
 	},
@@ -127,11 +127,11 @@ export const ARCH_STONES: ArchStone[] = [
 ];
 
 export const TICKER_ITEMS = [
-	'OPENAI GPT-5.1',
-	'ANTHROPIC CLAUDE SONNET 4.5',
+	'OPENAI ORG BYOK',
+	'ANTHROPIC CLAUDE',
 	'XAI GROK',
-	'PRIVATE MAC STUDIO MLX',
-	'VLLM CLUSTERS',
+	'CUSTOM / OPENAI-COMPATIBLE ENDPOINTS',
+	'PRIVATE MAC STUDIO MLX & VLLM',
 	'PGVECTOR ORG-SCOPED RAG',
 	'QUALITY & SPEED PDF PARSING',
 	'AES / FERNET ENCRYPTED BYOK',
@@ -166,10 +166,10 @@ export const DEPLOYMENT_POSTURES: DeploymentPosture[] = [
 	{
 		id: 'sandbox',
 		label: 'Managed Sandbox',
-		subtitle: 'Asynx-provisioned evaluation runtime with RPM & daily caps',
+		subtitle: 'Asynx-provisioned evaluation baseline with RPM & daily caps',
 		gatewayLabel: 'Routed -> Managed Evaluation Gateway',
 		credentialStep: 'Sandbox Quota Checked -> Daily Chat & RPM Guard Active',
-		endpointNote: 'Claude Sonnet 4.5 / GPT-5 Mini (Managed Sandbox)',
+		endpointNote: 'GPT-5 Mini · Managed Evaluation Baseline',
 	},
 	{
 		id: 'byok',
@@ -290,7 +290,7 @@ export const STRUCTURAL_CHAPTERS: StructuralChapter[] = [
 		index: '01',
 		title: 'Multi-Provider Routing Without Drift',
 		summary:
-			'Route tasks across OpenAI GPT-5.1, GPT-5 Mini, Anthropic Claude Sonnet 4.5, xAI Grok, or self-hosted MLX and vLLM endpoints from one consistent interface. Swap models as capabilities evolve without rewriting your knowledge layer.',
+			'Route tasks across your organization-approved OpenAI, Anthropic Claude, xAI Grok, or OpenAI-compatible MLX and vLLM endpoints from one consistent interface. Swap models as capabilities evolve without rewriting your knowledge layer.',
 		invariant: 'Unified SSE & Credentials Pipeline · Zero Vendor Lock-In',
 	},
 	{

@@ -245,10 +245,18 @@ export default function MeaningBroadsheet() {
 							</div>
 							<div className="flex items-baseline justify-between gap-4 py-3.5">
 								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Sovereign Runtimes
+									Explicit Custody States
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									OpenAI · Anthropic · xAI · Self-Hosted MLX / vLLM
+									Platform Sandbox · Org BYOK · Private Endpoint
+								</span>
+							</div>
+							<div className="flex items-baseline justify-between gap-4 py-3.5">
+								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
+									Fail-Closed Routing
+								</span>
+								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
+									Verify-Before-Save · Zero Silent Fallback
 								</span>
 							</div>
 						</div>
