@@ -85,10 +85,10 @@ const UploadFileList = ({
 							<div
 								key={`err-${item.id}`}
 								role="alert"
-								className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-[12px] text-destructive"
+								className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/[0.06] px-3 py-2 text-[12px] text-destructive overflow-hidden"
 							>
 								<AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-								<span className="min-w-0 leading-snug">
+								<span className="min-w-0 flex-1 break-words leading-snug">
 									<strong className="font-medium">{displayName}:</strong>{' '}
 									{item.error}
 								</span>

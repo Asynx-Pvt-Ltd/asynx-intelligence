@@ -1,10 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
-import {
-	MAX_PDF_LABEL,
-	validatePdfFile,
-} from '@/src/features/documents/lib/documentUtils';
+import { validateDocumentFile } from '@/src/features/documents/lib/documentUtils';
 import {
 	deleteRagDocuments,
 	uploadRagDocumentWithProgress,
@@ -48,7 +45,7 @@ export function useDocumentUpload() {
 
 			const validFiles: File[] = [];
 			for (const file of rawFiles) {
-				const validationError = validatePdfFile(file);
+				const validationError = validateDocumentFile(file);
 				if (validationError) {
 					addFile({
 						id: crypto.randomUUID(),

@@ -1,23 +1,63 @@
 import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
 
-/** Maximum allowed PDF attachment size in bytes (25 MB). */
+/** Maximum allowed document attachment size in bytes (25 MB). */
 export const MAX_PDF_BYTES = 25 * 1024 * 1024;
 
-/** Human-readable label for the maximum allowed PDF size. */
+/** Human-readable label for the maximum allowed document size. */
 export const MAX_PDF_LABEL = '25 MB';
 
-/**
- * Validates that a selected file is a non-empty PDF within the allowed size limit.
- * Returns a user-facing error message if invalid, or `null` when valid.
- */
-export function validatePdfFile(file: File): string | null {
-	const isPdf =
-		file.type === 'application/pdf' ||
-		file.name.toLowerCase().endsWith('.pdf');
+/** Supported uploadable document extensions across Chat UI and Documents. */
+export const SUPPORTED_DOCUMENT_EXTENSIONS = [
+	'.pdf',
+	'.docx',
+	'.txt',
+	'.md',
+	'.markdown',
+	'.csv',
+	'.json',
+	'.yml',
+	'.yaml',
+	'.log',
+] as const;
 
-	if (!isPdf) {
-		return 'Only PDF files are supported.';
+export const SUPPORTED_DOCUMENT_LABEL = 'PDF, DOCX, TXT, MD, CSV';
+
+export const DOCUMENT_ACCEPT = [
+	...SUPPORTED_DOCUMENT_EXTENSIONS,
+	'application/pdf',
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'text/plain',
+	'text/markdown',
+	'text/csv',
+	'application/json',
+	'application/x-yaml',
+	'text/yaml',
+].join(',');
+
+export function getFileExtension(fileName: string): string {
+	const idx = fileName.lastIndexOf('.');
+	return idx >= 0 ? fileName.slice(idx).toLowerCase() : '';
+}
+
+export function isSupportedDocumentExtension(fileName: string): boolean {
+	const ext = getFileExtension(fileName);
+	return (SUPPORTED_DOCUMENT_EXTENSIONS as readonly string[]).includes(ext);
+}
+
+/**
+ * Validates that a selected file has an allowed document extension, is non-empty,
+ * and stays within the allowed size limit. Returns an error message or `null`.
+ */
+export function validateDocumentFile(file: File): string | null {
+	const ext = getFileExtension(file.name);
+	if (ext === '.doc') {
+		return 'Legacy .doc files are not supported — please save as .docx or .pdf.';
 	}
+
+	if (!isSupportedDocumentExtension(file.name)) {
+		return `Unsupported file type. Supported formats: ${SUPPORTED_DOCUMENT_LABEL}.`;
+	}
+
 	if (file.size === 0) {
 		return 'Uploaded file is empty.';
 	}
@@ -26,6 +66,9 @@ export function validatePdfFile(file: File): string | null {
 	}
 	return null;
 }
+
+/** Backward-compatible alias for `validateDocumentFile`. */
+export const validatePdfFile = validateDocumentFile;
 
 /**
  * Formats a byte count into a compact human-readable file size string.

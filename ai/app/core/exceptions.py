@@ -244,7 +244,8 @@ def build_parsing_error_detail(error: Exception) -> str:
 ERROR_MESSAGES = {
     "EMPTY_MESSAGES": "Messages list cannot be empty.",
     "INVALID_PDF": "Only PDF files are supported.",
-    "EMPTY_DOCUMENT": "No content extracted from the PDF.",
+    "INVALID_FILE_TYPE": "Unsupported file type. Supported formats: PDF, DOCX, TXT, MD, CSV, JSON, YAML, LOG.",
+    "EMPTY_DOCUMENT": "No extractable text found in the uploaded file.",
     "EMPTY_DOCUMENT_IDS": "document_ids cannot be empty.",
     "INVALID_CONVERSATION_ID": "Invalid conversation ID format",
 }

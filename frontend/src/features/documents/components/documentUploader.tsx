@@ -1,7 +1,11 @@
 'use client';
 
 import { Button } from '@/src/components/ui/button';
-import { MAX_PDF_LABEL } from '@/src/features/documents/lib/documentUtils';
+import {
+	DOCUMENT_ACCEPT,
+	MAX_PDF_LABEL,
+	SUPPORTED_DOCUMENT_LABEL,
+} from '@/src/features/documents/lib/documentUtils';
 import { cn } from '@/src/lib/utils';
 import { Paperclip } from 'lucide-react';
 import {
@@ -22,7 +26,7 @@ export type DocumentUploaderProps = {
 
 export function DocumentUploader({
 	onFilesSelected,
-	accept = '.pdf,application/pdf',
+	accept = DOCUMENT_ACCEPT,
 	multiple = true,
 	disabled = false,
 	className,
@@ -101,11 +105,11 @@ export function DocumentUploader({
 				<Button
 					type="button"
 					variant="ghost"
-					title={`Attach PDF (up to ${MAX_PDF_LABEL})`}
+					title={`Attach file (${SUPPORTED_DOCUMENT_LABEL} · up to ${MAX_PDF_LABEL})`}
 					size="icon-sm"
 					disabled={disabled}
 					onClick={openFilePicker}
-					aria-label="Attach PDF"
+					aria-label="Attach file"
 					className={cn(
 						'h-8 w-8 rounded-lg text-muted-foreground',
 						'hover:bg-muted hover:text-foreground',

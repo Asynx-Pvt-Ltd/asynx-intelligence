@@ -1,11 +1,19 @@
+import logging
+import threading
 from typing import List, Optional
 from langchain_postgres import PGVector
 from langchain_openai import OpenAIEmbeddings
 from langchain_core.documents import Document
 from sqlalchemy import text
 
-from ..config import settings
 from ..db import engine
+from .chunker import sanitize_metadata, sanitize_pg_text
+
+logger = logging.getLogger(__name__)
+
+# Serialize PGVector table/model initialization because langchain_postgres
+# populates module-global `_classes` on shared SQLAlchemy MetaData lazily.
+_PGVECTOR_INIT_LOCK = threading.Lock()
 
 
 class RAGError(Exception):
@@ -38,6 +46,13 @@ class DBConnectionError(RAGError):
     pass
 
 
+def _summarize_pg_error(exc: Exception) -> str:
+    """Strip bulky SQL/vector parameter dumps from SQLAlchemy/psycopg error messages."""
+    raw = str(exc)
+    first_line = raw.split("[SQL:", 1)[0].split("(Background on this error", 1)[0].strip()
+    return first_line or type(exc).__name__
+
+
 class RAG:
     def __init__(self, embedding: OpenAIEmbeddings):
         self.embedding = embedding
@@ -56,15 +71,16 @@ class RAG:
 
     def init_db(self, collection_name: str = "default_collection") -> None:
         try:
-            vector_installed = self._is_vector_extension_installed()
+            with _PGVECTOR_INIT_LOCK:
+                vector_installed = self._is_vector_extension_installed()
 
-            self.db = PGVector(
-                embeddings=self.embedding,
-                collection_name=collection_name,
-                connection=engine,
-                use_jsonb=True,
-                create_extension=not vector_installed,
-            )
+                self.db = PGVector(
+                    embeddings=self.embedding,
+                    collection_name=collection_name,
+                    connection=engine,
+                    use_jsonb=True,
+                    create_extension=not vector_installed,
+                )
         except Exception as e:
             err_msg = str(e)
             if "permission denied to create extension" in err_msg.lower():
@@ -73,8 +89,9 @@ class RAG:
                     "PostgreSQL extension 'vector' is not enabled in this database and the configured DB user "
                     "lacks superuser privileges. Run `CREATE EXTENSION IF NOT EXISTS vector;` once as a PostgreSQL superuser."
                 ) from e
+            logger.exception("PGVector init_db failed for collection %s", collection_name)
             raise DBConnectionError(
-                f"Failed to initialize database with collection '{collection_name}': {e}"
+                f"Failed to initialize vector collection '{collection_name}': {_summarize_pg_error(e)}"
             ) from e
 
     def _validate_db(self) -> PGVector:
@@ -88,13 +105,21 @@ class RAG:
         db = self._validate_db()
         if not docs:
             raise DocumentOperationError("Cannot add an empty document list.")
+        sanitized_docs = [
+            Document(
+                page_content=sanitize_pg_text(doc.page_content),
+                metadata=sanitize_metadata(doc.metadata),
+            )
+            for doc in docs
+        ]
         try:
-            return db.add_documents(docs, **kwargs)
+            return db.add_documents(sanitized_docs, **kwargs)
         except RAGError:
             raise
         except Exception as e:
+            logger.exception("PGVector add_documents failed")
             raise DocumentOperationError(
-                f"Failed to add {len(docs)} documents: {e}"
+                f"Failed to store {len(sanitized_docs)} document chunks: {_summarize_pg_error(e)}"
             ) from e
 
     def delete(self, ids: List[str]) -> bool:
@@ -106,8 +131,9 @@ class RAG:
         except RAGError:
             raise
         except Exception as e:
+            logger.exception("PGVector delete failed")
             raise DocumentOperationError(
-                f"Failed to delete documents {ids}: {e}"
+                f"Failed to delete documents: {_summarize_pg_error(e)}"
             ) from e
 
     def delete_collection(self) -> None:
@@ -118,30 +144,34 @@ class RAG:
         except RAGError:
             raise
         except Exception as e:
+            logger.exception("PGVector delete_collection failed")
             raise DocumentOperationError(
-                f"Failed to delete collection: {e}"
+                f"Failed to delete collection: {_summarize_pg_error(e)}"
             ) from e
 
     def similarity_search(self, query: str, k: int = 10, **kwargs) -> List[Document]:
         db = self._validate_db()
-        if not query.strip():
+        clean_query = sanitize_pg_text(query)
+        if not clean_query.strip():
             raise SearchError("Search query cannot be empty.")
         if k < 1:
             raise SearchError(f"k must be >= 1, got {k}")
         try:
-            return db.similarity_search(query, k, **kwargs)
+            return db.similarity_search(clean_query, k, **kwargs)
         except RAGError:
             raise
         except Exception as e:
+            logger.exception("PGVector similarity_search failed")
             raise SearchError(
-                f"Similarity search failed for query '{query}': {e}"
+                f"Similarity search failed: {_summarize_pg_error(e)}"
             ) from e
 
     def retriever(
         self, query: str, search_type: str = "mmr", **kwargs
     ) -> List[Document]:
         db = self._validate_db()
-        if not query.strip():
+        clean_query = sanitize_pg_text(query)
+        if not clean_query.strip():
             raise SearchError("Retriever query cannot be empty.")
 
         valid_search_types = {"mmr", "similarity", "similarity_score_threshold"}
@@ -151,10 +181,11 @@ class RAG:
             )
         try:
             retriever = db.as_retriever(search_type=search_type, **kwargs)
-            return retriever.invoke(query)
+            return retriever.invoke(clean_query)
         except RAGError:
             raise
         except Exception as e:
+            logger.exception("PGVector retriever failed")
             raise SearchError(
-                f"Retrieval failed for query '{query}' with search_type '{search_type}': {e}"
+                f"Retrieval failed: {_summarize_pg_error(e)}"
             ) from e

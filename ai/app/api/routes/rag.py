@@ -20,10 +20,13 @@ from app.core.exceptions import (
     InvalidInputError,
     UnauthorizedAccessError,
 )
-from app.core.org_ai_config import resolve_org_credentials
+from app.core.org_ai_config import redact_credentials, resolve_org_credentials
 from app.core.rag.chunker import chunk_document
 from app.core.rag.dependencies import get_rag
-from app.core.rag.parsers import create_parser
+from app.core.rag.parsers import (
+    SUPPORTED_DOCUMENT_EXTENSIONS,
+    parse_document_file,
+)
 from app.core.rag.parsers.base import DocumentParserError
 from app.core.rag.vector_index_utils import (
     build_vector_index_name,
@@ -39,7 +42,7 @@ logger = logging.getLogger("app.rag")
 
 @router.post("/upload", response_model=RAGUploadResponse)
 async def upload_document(
-    file: UploadFile = File(..., description="PDF file to upload."),
+    file: UploadFile = File(..., description="Document file to upload."),
     conversation_id: str = Form(
         ..., description="Conversation ID to associate with this upload."
     ),
@@ -56,7 +59,7 @@ async def upload_document(
     tenant: TenantContext = Depends(get_tenant_context),
     db: Session = Depends(get_db),
 ):
-    """Upload a PDF document and add it to an org-scoped conversation's RAG vector store."""
+    """Upload a document and add it to an org-scoped conversation's RAG vector store."""
     del user_id, org_id  # Authoritative identity comes strictly from TenantContext
 
     if chunk_overlap >= chunk_size:
@@ -64,8 +67,16 @@ async def upload_document(
             "chunk_overlap must be smaller than chunk_size."
         ).to_http_exception()
 
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise InvalidInputError(ERROR_MESSAGES["INVALID_PDF"]).to_http_exception()
+    if not file.filename:
+        raise InvalidInputError(ERROR_MESSAGES["INVALID_FILE_TYPE"]).to_http_exception()
+
+    ext = os.path.splitext(file.filename)[1].lower()
+    if ext == ".doc":
+        raise InvalidInputError(
+            "Legacy .doc files are not supported. Please convert to .docx or .pdf."
+        ).to_http_exception()
+    if ext not in SUPPORTED_DOCUMENT_EXTENSIONS:
+        raise InvalidInputError(ERROR_MESSAGES["INVALID_FILE_TYPE"]).to_http_exception()
 
     if not conversation_id or not conversation_id.strip():
         raise InvalidInputError(
@@ -92,13 +103,16 @@ async def upload_document(
 
     tmp_path: Optional[str] = None
     try:
-        with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=ext) as tmp:
             content = await file.read()
             tmp.write(content)
             tmp_path = tmp.name
 
-        parser = create_parser(strategy=parser_strategy)
-        raw_corpus, _fmt, _images = await asyncio.to_thread(parser.parse, tmp_path)
+        raw_corpus, _fmt, _images = await asyncio.to_thread(
+            parse_document_file,
+            tmp_path,
+            parser_strategy,
+        )
 
         chunks = chunk_document(
             text=raw_corpus,
@@ -147,7 +161,9 @@ async def upload_document(
         raise e.to_http_exception()
     except Exception as e:
         logger.exception("RAG upload failed for %s", file.filename)
-        raise DocumentUploadError(str(e), original_error=e).to_http_exception()
+        raise DocumentUploadError(
+            redact_credentials(str(e), creds), original_error=e
+        ).to_http_exception()
     finally:
         if tmp_path and os.path.exists(tmp_path):
             os.unlink(tmp_path)

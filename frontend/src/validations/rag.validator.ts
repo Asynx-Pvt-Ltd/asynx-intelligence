@@ -1,27 +1,53 @@
 import { z } from 'zod';
+import {
+	getFileExtension,
+	isSupportedDocumentExtension,
+	MAX_PDF_BYTES,
+	SUPPORTED_DOCUMENT_LABEL,
+} from '@/src/features/documents/lib/documentUtils';
 
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+const ALLOWED_MIME_TYPES = new Set([
+	'',
+	'application/octet-stream',
+	'application/pdf',
+	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'text/plain',
+	'text/markdown',
+	'text/x-markdown',
+	'text/csv',
+	'application/csv',
+	'application/vnd.ms-excel',
+	'application/json',
+	'text/json',
+	'application/x-yaml',
+	'text/yaml',
+]);
 
 export const ragUploadSchema = z
 	.object({
 		file: z
-			.instanceof(File, { message: 'A PDF file is required.' })
+			.instanceof(File, { message: 'A document file is required.' })
 			.refine((file) => file.size > 0, {
 				message: 'Uploaded file is empty.',
 			})
 			.refine(
-				(file) =>
-					file.type === 'application/pdf' ||
-					file.type === '' ||
-					file.type === 'application/octet-stream',
+				(file) => getFileExtension(file.name) !== '.doc',
 				{
-					message: 'Only PDF files are allowed.',
+					message:
+						'Legacy .doc files are not supported. Please convert to .docx or .pdf.',
 				},
 			)
-			.refine((file) => file.name.toLowerCase().endsWith('.pdf'), {
-				message: 'File must have a .pdf extension.',
+			.refine((file) => isSupportedDocumentExtension(file.name), {
+				message: `Unsupported file type. Supported formats: ${SUPPORTED_DOCUMENT_LABEL}.`,
 			})
-			.refine((file) => file.size <= MAX_FILE_SIZE, {
+			.refine(
+				(file) =>
+					ALLOWED_MIME_TYPES.has(file.type) || file.type.startsWith('text/'),
+				{
+					message: 'Unsupported file MIME type.',
+				},
+			)
+			.refine((file) => file.size <= MAX_PDF_BYTES, {
 				message: 'File size must be 25MB or less.',
 			}),
 

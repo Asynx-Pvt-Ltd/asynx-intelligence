@@ -4,14 +4,13 @@ import { cn } from '@/src/lib/utils';
 import { getStoredDefaultModel } from '@/src/lib/modelPreferences';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-	CheckCircle2,
 	FileText,
 	Loader2,
 	MessageSquarePlus,
 	Trash2,
 	Upload,
-	XCircle,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useId, useMemo, useRef, useState, type DragEvent } from 'react';
@@ -24,16 +23,18 @@ import {
 } from '@/src/features/chat/lib/chatHistory';
 import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
 import {
+	DOCUMENT_ACCEPT,
 	formatFileSize,
 	MAX_PDF_LABEL,
 	selectScopedFiles,
+	SUPPORTED_DOCUMENT_LABEL,
 } from '@/src/features/documents/lib/documentUtils';
 import type {
 	ParserStrategy,
 	UploadingFile,
 } from '@/src/features/documents/types/documentTypes';
 
-const ACCEPTED = '.pdf,application/pdf';
+const ACCEPTED = DOCUMENT_ACCEPT;
 const DOCUMENTS_SCOPE = 'documents';
 
 export default function DocumentsView() {
@@ -124,42 +125,63 @@ export default function DocumentsView() {
 	return (
 		<div className="flex h-full flex-col overflow-y-auto bg-chat-screen scrollbar-thin">
 			{/* Page header */}
-			<div className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur-md px-5 sm:px-6 py-4">
+			<div className="sticky top-0 z-10 border-b border-border/60 bg-background/85 backdrop-blur-md px-5 sm:px-8 py-4">
 				<div className="mx-auto max-w-3xl flex flex-wrap items-center justify-between gap-4">
-					<div>
-						<h1 className="text-[15px] font-semibold text-foreground">
+					<div className="flex items-baseline gap-2.5">
+						<h1 className="text-[15px] font-semibold tracking-tight text-foreground">
 							Documents
 						</h1>
-						<p className="mt-0.5 text-[12.5px] text-muted-foreground">
-							Index PDFs into organization-scoped PGVector retrieval for grounded Q&amp;A
-						</p>
+						<span className="text-[12px] text-muted-foreground/75">
+							Organization document index
+						</span>
 					</div>
 
 					<div className="flex items-center gap-2.5">
 						<div
 							role="group"
 							aria-label="Parser strategy"
-							className="inline-flex items-center rounded-lg border border-border bg-card p-0.5 text-[11.5px]"
+							className="inline-flex items-center rounded-lg border border-border/60 bg-card/70 p-0.5 text-[11.5px]"
 						>
-							{(['speed', 'quality'] as const).map((strategy) => (
-								<button
-									key={strategy}
-									type="button"
-									onClick={() => setParserStrategy(strategy)}
-									className={cn(
-										'rounded-md px-2.5 py-1 font-medium capitalize transition-colors cursor-pointer',
-										parserStrategy === strategy
-											? 'bg-primary-subtle text-primary'
-											: 'text-muted-foreground hover:text-foreground',
-									)}
-								>
-									{strategy}
-								</button>
-							))}
+							{(['quality', 'speed'] as const).map((strategy) => {
+								const active = parserStrategy === strategy;
+								return (
+									<button
+										key={strategy}
+										type="button"
+										aria-pressed={active}
+										title={
+											strategy === 'quality'
+												? 'High-accuracy layout & tables'
+												: 'Fast text extraction'
+										}
+										onClick={() => setParserStrategy(strategy)}
+										className={cn(
+											'relative rounded-md px-2.5 py-1 font-medium capitalize transition-colors cursor-pointer',
+											active
+												? 'text-primary'
+												: 'text-muted-foreground hover:text-foreground',
+										)}
+									>
+										{active && (
+											<motion.span
+												layoutId="documents-parser-pill"
+												transition={{
+													type: 'spring',
+													stiffness: 420,
+													damping: 34,
+												}}
+												className="absolute inset-0 rounded-md bg-primary-subtle"
+											/>
+										)}
+										<span className="relative z-10">{strategy}</span>
+									</button>
+								);
+							})}
 						</div>
 
-						<button
+						<motion.button
 							type="button"
+							whileTap={{ scale: 0.97 }}
 							onClick={() => inputRef.current?.click()}
 							className={cn(
 								'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 cursor-pointer',
@@ -168,13 +190,13 @@ export default function DocumentsView() {
 							)}
 						>
 							<Upload className="h-3.5 w-3.5" />
-							Upload PDF
-						</button>
+							<span>Upload file</span>
+						</motion.button>
 					</div>
 				</div>
 			</div>
 
-			<div className="mx-auto w-full max-w-3xl flex-1 px-5 sm:px-6 py-8 space-y-8">
+			<div className="mx-auto w-full max-w-3xl flex-1 px-5 sm:px-8 py-10 space-y-10">
 				{/* Drop zone */}
 				<div
 					onDragOver={(e) => {
@@ -202,12 +224,12 @@ export default function DocumentsView() {
 						}
 					}}
 					className={cn(
-						'relative flex cursor-pointer flex-col items-center justify-center gap-4',
-						'rounded-2xl border-2 border-dashed px-8 py-14',
-						'transition-colors duration-150',
+						'group relative flex cursor-pointer flex-col items-center justify-center gap-4',
+						'rounded-2xl border border-dashed px-8 py-16',
+						'transition-all duration-200',
 						isDragging
-							? 'border-primary bg-primary-subtle'
-							: 'border-border bg-card hover:border-primary/40 hover:bg-primary-subtle/40',
+							? 'border-primary bg-primary-subtle/70 scale-[1.005]'
+							: 'border-border/70 bg-card/45 hover:border-primary/45 hover:bg-card/85',
 					)}
 				>
 					<input
@@ -220,27 +242,36 @@ export default function DocumentsView() {
 						className="sr-only"
 					/>
 
-					<div
+					<motion.div
+						animate={{
+							scale: isDragging ? 1.06 : 1,
+							y: isDragging ? -2 : 0,
+						}}
+						transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
 						className={cn(
-							'flex h-12 w-12 items-center justify-center rounded-xl',
-							'border border-border bg-background shadow-xs',
-							isDragging && 'border-primary/30 bg-primary-subtle',
+							'flex h-12 w-12 items-center justify-center rounded-2xl',
+							'border border-border/60 bg-background/90 shadow-xs transition-colors',
+							isDragging
+								? 'border-primary/35 bg-primary-subtle'
+								: 'group-hover:border-primary/25',
 						)}
 					>
 						<FileText
 							className={cn(
-								'h-5 w-5',
-								isDragging ? 'text-primary' : 'text-muted-foreground',
+								'h-5 w-5 transition-colors',
+								isDragging
+									? 'text-primary'
+									: 'text-muted-foreground group-hover:text-primary',
 							)}
 						/>
-					</div>
+					</motion.div>
 
-					<div className="text-center">
-						<p className="text-sm font-medium text-foreground">
-							{isDragging ? 'Drop PDFs here to index' : 'Drag & drop PDFs here'}
+					<div className="text-center space-y-1">
+						<p className="text-[14px] font-medium text-foreground">
+							{isDragging ? 'Drop to index' : 'Drop files to index'}
 						</p>
-						<p className="mt-1 text-[12px] text-muted-foreground">
-							or click to browse · PDF only · Up to {MAX_PDF_LABEL} per file · Organization-scoped
+						<p className="text-[12px] text-muted-foreground/75">
+							{SUPPORTED_DOCUMENT_LABEL} · Max {MAX_PDF_LABEL}
 						</p>
 					</div>
 				</div>
@@ -252,42 +283,60 @@ export default function DocumentsView() {
 				{uploadError && !quotaErrorFile && (
 					<div
 						role="alert"
-						className="rounded-xl border border-destructive/20 bg-destructive/5 px-4 py-2.5 text-[12.5px] text-destructive"
+						className="rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-2.5 text-[12.5px] text-destructive"
 					>
 						{uploadError}
 					</div>
 				)}
 
 				{/* File list */}
-				{sessionFiles.length > 0 && (
-					<div className="space-y-3">
-						<h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/70">
-							Indexed this session
-						</h2>
+				<AnimatePresence mode="wait">
+					{sessionFiles.length > 0 ? (
+						<motion.div
+							key="file-list"
+							initial={{ opacity: 0, y: 6 }}
+							animate={{ opacity: 1, y: 0 }}
+							exit={{ opacity: 0 }}
+							transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+							className="space-y-3"
+						>
+							<div className="flex items-center justify-between px-1">
+								<h2 className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground/65">
+									Session
+								</h2>
+								<span className="text-[11px] text-muted-foreground/65">
+									{sessionFiles.length}
+								</span>
+							</div>
 
-						<div className="divide-y divide-border rounded-2xl border border-border bg-card overflow-hidden">
-							{sessionFiles.map((file) => (
-								<FileRow
-									key={file.id}
-									file={file}
-									isStartingChat={isStartingChat === file.id}
-									onStartChat={() => void handleStartChat(file)}
-									onRemove={() => handleRemove(file)}
-								/>
-							))}
-						</div>
-					</div>
-				)}
-
-				{/* Empty state */}
-				{sessionFiles.length === 0 && (
-					<div className="flex flex-col items-center gap-3 py-4 text-center">
-						<p className="text-[13px] text-muted-foreground max-w-md leading-relaxed">
-							No documents indexed in this session. Upload a PDF (up to {MAX_PDF_LABEL}) to
-							query it with semantic retrieval.
-						</p>
-					</div>
-				)}
+							<div className="divide-y divide-border/60 border-y border-border/60">
+								<AnimatePresence initial={false}>
+									{sessionFiles.map((file) => (
+										<FileRow
+											key={file.id}
+											file={file}
+											isStartingChat={isStartingChat === file.id}
+											onStartChat={() => void handleStartChat(file)}
+											onRemove={() => handleRemove(file)}
+										/>
+									))}
+								</AnimatePresence>
+							</div>
+						</motion.div>
+					) : (
+						<motion.div
+							key="empty-state"
+							initial={{ opacity: 0 }}
+							animate={{ opacity: 1 }}
+							exit={{ opacity: 0 }}
+							className="py-2 text-center"
+						>
+							<p className="text-[12.5px] text-muted-foreground/70">
+								No documents yet
+							</p>
+						</motion.div>
+					)}
+				</AnimatePresence>
 			</div>
 		</div>
 	);
@@ -308,36 +357,66 @@ function FileRow({
 	const sizeFmt = formatFileSize(file.file.size);
 
 	return (
-		<div className="flex items-center gap-4 px-4 py-3.5">
-			<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-background">
+		<motion.div
+			layout
+			initial={{ opacity: 0, y: 6 }}
+			animate={{ opacity: 1, y: 0 }}
+			exit={{ opacity: 0, y: -4 }}
+			transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+			className="group flex items-center gap-4 px-2 py-4 transition-colors hover:bg-card/50 rounded-xl"
+		>
+			<div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border/60 bg-card/80">
 				<FileText className="h-4 w-4 text-muted-foreground" />
 			</div>
 
 			<div className="min-w-0 flex-1">
-				<p className="truncate text-[13px] font-medium text-foreground">{name}</p>
+				<p className="truncate text-[13.5px] font-medium text-foreground">
+					{name}
+				</p>
 				<div className="mt-0.5 flex items-center gap-2">
-					<span className="text-[11px] text-muted-foreground">{sizeFmt}</span>
+					<span
+						title={
+							file.status === 'uploaded'
+								? 'Indexed'
+								: file.status === 'uploading'
+									? 'Indexing'
+									: 'Failed'
+						}
+						className={cn(
+							'h-1.5 w-1.5 shrink-0 rounded-full',
+							file.status === 'uploaded' && 'bg-emerald-500',
+							file.status === 'uploading' && 'bg-primary animate-pulse',
+							file.status === 'error' && 'bg-destructive',
+						)}
+					/>
+					<span className="text-[11.5px] text-muted-foreground/80">
+						{sizeFmt}
+					</span>
 					{file.status === 'uploading' && (
 						<>
 							<span className="text-muted-foreground/30">·</span>
-							<span className="text-[11px] text-muted-foreground">
-								{file.progress}% indexed
+							<span className="text-[11.5px] tabular-nums text-muted-foreground">
+								{file.progress}%
 							</span>
 						</>
 					)}
-					{file.status === 'error' && (
+					{file.status === 'error' && file.error && (
 						<>
 							<span className="text-muted-foreground/30">·</span>
-							<span className="text-[11px] text-destructive">{file.error}</span>
+							<span className="truncate text-[11.5px] text-destructive">
+								{file.error}
+							</span>
 						</>
 					)}
 				</div>
 
 				{file.status === 'uploading' && (
-					<div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border">
-						<div
-							className="h-full rounded-full bg-primary transition-all duration-300"
-							style={{ width: `${file.progress}%` }}
+					<div className="mt-2 h-0.5 w-full overflow-hidden rounded-full bg-border/60">
+						<motion.div
+							className="h-full rounded-full bg-primary"
+							initial={{ width: 0 }}
+							animate={{ width: `${file.progress}%` }}
+							transition={{ duration: 0.25 }}
 						/>
 					</div>
 				)}
@@ -345,36 +424,29 @@ function FileRow({
 
 			<div className="flex shrink-0 items-center gap-2">
 				{file.status === 'uploading' && (
-					<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+					<Loader2 className="h-4 w-4 animate-spin text-muted-foreground/70" />
 				)}
 
 				{file.status === 'uploaded' && (
-					<>
-						<CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-
-						<button
-							type="button"
-							onClick={onStartChat}
-							disabled={isStartingChat}
-							className={cn(
-								'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 cursor-pointer',
-								'border border-border bg-background text-[12px] font-medium text-foreground',
-								'hover:border-primary-border hover:text-primary transition-colors duration-150',
-								'disabled:pointer-events-none disabled:opacity-50',
-							)}
-						>
-							{isStartingChat ? (
-								<Loader2 className="h-3 w-3 animate-spin" />
-							) : (
-								<MessageSquarePlus className="h-3 w-3" />
-							)}
-							Ask in chat
-						</button>
-					</>
-				)}
-
-				{file.status === 'error' && (
-					<XCircle className="h-4 w-4 text-destructive shrink-0" />
+					<motion.button
+						type="button"
+						whileTap={{ scale: 0.97 }}
+						onClick={onStartChat}
+						disabled={isStartingChat}
+						className={cn(
+							'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 cursor-pointer',
+							'border border-border/60 bg-card/80 text-[12px] font-medium text-foreground',
+							'hover:border-primary/40 hover:text-primary transition-colors duration-150',
+							'disabled:pointer-events-none disabled:opacity-50',
+						)}
+					>
+						{isStartingChat ? (
+							<Loader2 className="h-3 w-3 animate-spin" />
+						) : (
+							<MessageSquarePlus className="h-3 w-3" />
+						)}
+						<span>Ask in chat</span>
+					</motion.button>
 				)}
 
 				<button
@@ -383,13 +455,13 @@ function FileRow({
 					aria-label="Remove file"
 					className={cn(
 						'flex h-7 w-7 items-center justify-center rounded-lg cursor-pointer',
-						'text-muted-foreground/60 hover:bg-muted hover:text-destructive',
+						'text-muted-foreground/55 hover:bg-muted/70 hover:text-destructive',
 						'transition-colors duration-150',
 					)}
 				>
 					<Trash2 className="h-3.5 w-3.5" />
 				</button>
 			</div>
-		</div>
+		</motion.div>
 	);
 }
