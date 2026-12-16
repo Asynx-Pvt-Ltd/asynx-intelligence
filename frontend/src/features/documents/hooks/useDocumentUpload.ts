@@ -1,7 +1,10 @@
 'use client';
 
 import { useCallback } from 'react';
-import { validateDocumentFile } from '@/src/features/documents/lib/documentUtils';
+import {
+	MAX_PDF_LABEL,
+	validateDocumentFile,
+} from '@/src/features/documents/lib/documentUtils';
 import {
 	deleteRagDocuments,
 	uploadRagDocumentWithProgress,
@@ -122,7 +125,7 @@ export function useDocumentUpload() {
 						const message =
 							error instanceof Error
 								? error.message
-								: `Failed to index PDF. Verify the file is a valid PDF under ${MAX_PDF_LABEL} and try again.`;
+								: `Failed to index document. Verify it is a supported file under ${MAX_PDF_LABEL} and try again.`;
 						const errorCode =
 							error instanceof QuotaExceededError ? error.code : undefined;
 						updateFile(tempId, {
