@@ -1,41 +1,61 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import {
-	DEFAULT_CHAT_MODEL,
-	type ChatModelId,
-} from '@/src/constants/chat/chatModels.constants';
+import { type SetStateAction, useCallback, useEffect } from 'react';
+import type { ChatModelId } from '@/src/constants/chat/chatModels.constants';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
-import {
-	getStoredDefaultModel,
-	setStoredDefaultModel,
-} from '@/src/lib/modelPreferences';
+import { setStoredDefaultModel } from '@/src/lib/modelPreferences';
+import { useActiveModelStore } from '@/src/stores/chat/activeModelStore';
 
 /**
  * Hydration-safe hook for reading and updating the user's default chat model preference,
- * automatically falling back to an available org model if the stored model is disabled.
+ * backed by shared Zustand state and automatically falling back to an available org model
+ * if the stored model is disabled.
  */
 export function useDefaultModelPreference() {
-	const [defaultModel, setDefaultModel] =
-		useState<ChatModelId>(DEFAULT_CHAT_MODEL);
+	const defaultModel = useActiveModelStore((s) => s.selectedModel);
+	const hydrated = useActiveModelStore((s) => s.hydrated);
+	const setSelectedModel = useActiveModelStore((s) => s.setSelectedModel);
+	const hydrateFromStorage = useActiveModelStore((s) => s.hydrateFromStorage);
+
 	const { isLoaded, isModelAvailable, firstAvailableModel } =
 		useOrgAiAvailability();
 
 	useEffect(() => {
-		setDefaultModel(getStoredDefaultModel());
-	}, []);
+		if (!hydrated) {
+			hydrateFromStorage();
+		}
+	}, [hydrated, hydrateFromStorage]);
 
 	useEffect(() => {
-		if (!isLoaded) return;
+		if (!hydrated || !isLoaded) return;
 		if (!isModelAvailable(defaultModel)) {
-			setDefaultModel(firstAvailableModel);
+			setSelectedModel(firstAvailableModel);
 		}
-	}, [isLoaded, defaultModel, isModelAvailable, firstAvailableModel]);
+	}, [
+		hydrated,
+		isLoaded,
+		defaultModel,
+		isModelAvailable,
+		firstAvailableModel,
+		setSelectedModel,
+	]);
 
-	const saveDefaultModel = useCallback((model: ChatModelId) => {
-		setDefaultModel(model);
-		setStoredDefaultModel(model);
-	}, []);
+	const setDefaultModel = useCallback(
+		(next: SetStateAction<ChatModelId>) => {
+			const current = useActiveModelStore.getState().selectedModel;
+			const resolved = typeof next === 'function' ? next(current) : next;
+			setSelectedModel(resolved);
+		},
+		[setSelectedModel],
+	);
+
+	const saveDefaultModel = useCallback(
+		(model: ChatModelId) => {
+			setSelectedModel(model);
+			setStoredDefaultModel(model);
+		},
+		[setSelectedModel],
+	);
 
 	return {
 		defaultModel,

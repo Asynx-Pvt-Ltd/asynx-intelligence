@@ -16,5 +16,6 @@ export const API_ENDPOINTS = {
 	ORG: {
 		AI_CONFIG: '/org/ai-config',
 		AI_CONFIG_TEST: '/org/ai-config/test',
+		AI_CONFIG_MODELS: '/org/ai-config/models',
 	},
 } as const;
