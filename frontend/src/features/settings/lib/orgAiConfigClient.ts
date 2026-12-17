@@ -7,12 +7,15 @@ import type {
 	OrgAiTestResponse,
 	OrgCustomEndpoint,
 	OrgEmbeddingProvider,
+	OrgEndpointModelsRequest,
+	OrgEndpointModelsResponse,
 	SandboxUsageSummary,
 } from '@/src/features/settings/types/orgAiConfig';
 import { toApiError } from '@/src/lib/apiError';
 
 const ORG_AI_CONFIG_ENDPOINT = '/api/org/ai-config';
 const ORG_AI_CONFIG_TEST_ENDPOINT = '/api/org/ai-config/test';
+const ORG_AI_CONFIG_MODELS_ENDPOINT = '/api/org/ai-config/models';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
@@ -300,5 +303,35 @@ export async function testOrgAiConfig(
 			readOptionalString(r.message) ??
 			readOptionalString(r.detail) ??
 			(ok ? 'Connection verified.' : 'Connection check failed.'),
+	};
+}
+
+/** Auto-queries /models on a custom/private endpoint to populate selectable models. */
+export async function discoverEndpointModels(
+	payload: OrgEndpointModelsRequest,
+): Promise<OrgEndpointModelsResponse> {
+	const res = await fetch(ORG_AI_CONFIG_MODELS_ENDPOINT, {
+		method: 'POST',
+		headers: {
+			'Content-Type': 'application/json',
+		},
+		body: JSON.stringify(payload),
+	});
+
+	if (!res.ok) {
+		throw await parseErrorResponse(res, 'Failed to query available models.');
+	}
+
+	const raw = (await res.json()) as unknown;
+	const r = isRecord(raw) ? raw : {};
+	const ok = readBoolean(r.ok, false);
+	const models = normalizeModelList(r.models);
+	return {
+		ok,
+		models,
+		latency_ms: readNumber(r.latency_ms, 0),
+		message:
+			readOptionalString(r.message) ??
+			(ok ? `Found ${models.length} model(s).` : 'Could not list models from endpoint.'),
 	};
 }

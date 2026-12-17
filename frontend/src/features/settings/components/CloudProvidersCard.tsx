@@ -22,13 +22,14 @@ import {
 	TestConnectionButton,
 	TestResultFeedback,
 } from './OrgAiProviderFields';
-import { Card } from './SettingsPrimitives';
+import { Card, SectionHeader } from './SettingsPrimitives';
 
-type CloudProviderKey = 'openai' | 'anthropic' | 'xai';
+export type CloudProviderKey = 'openai' | 'anthropic' | 'xai';
 
 interface CloudProviderMeta {
 	id: CloudProviderKey;
 	label: string;
+	description: string;
 	secretField: 'openaiApiKey' | 'anthropicApiKey' | 'xaiApiKey';
 	modelField: 'openaiModel' | 'anthropicModel' | 'xaiModel';
 	secretId: string;
@@ -42,6 +43,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'openai',
 		label: 'OpenAI',
+		description: 'Organization API key and approved OpenAI model IDs',
 		secretField: 'openaiApiKey',
 		modelField: 'openaiModel',
 		secretId: 'openai-api-key',
@@ -53,6 +55,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'anthropic',
 		label: 'Anthropic',
+		description: 'Organization API key, Claude model IDs, and optional custom base URL',
 		secretField: 'anthropicApiKey',
 		modelField: 'anthropicModel',
 		secretId: 'anthropic-api-key',
@@ -64,6 +67,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'xai',
 		label: 'xAI',
+		description: 'Organization API key and approved Grok model IDs',
 		secretField: 'xaiApiKey',
 		modelField: 'xaiModel',
 		secretId: 'xai-api-key',
@@ -74,7 +78,25 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	},
 ];
 
-interface CloudProvidersCardProps {
+export function isProviderConfiguredInConfig(
+	id: CloudProviderKey,
+	config: OrgAiConfigResponse,
+): boolean {
+	switch (id) {
+		case 'openai':
+			return config.has_openai_key || Boolean(config.openai_model);
+		case 'anthropic':
+			return (
+				config.has_anthropic_key ||
+				Boolean(config.anthropic_model) ||
+				Boolean(config.anthropic_base_url)
+			);
+		case 'xai':
+			return config.has_xai_key || Boolean(config.xai_model);
+	}
+}
+
+interface CloudProviderSharedProps {
 	config: OrgAiConfigResponse;
 	form: OrgAiFormState;
 	cleared: ClearedSecrets;
@@ -95,22 +117,145 @@ interface CloudProvidersCardProps {
 	onTest: (provider: CloudProviderKey) => void;
 }
 
-function isProviderConfiguredInConfig(
-	id: CloudProviderKey,
-	config: OrgAiConfigResponse,
-): boolean {
-	switch (id) {
-		case 'openai':
-			return config.has_openai_key || Boolean(config.openai_model);
-		case 'anthropic':
-			return (
-				config.has_anthropic_key ||
-				Boolean(config.anthropic_model) ||
-				Boolean(config.anthropic_base_url)
-			);
-		case 'xai':
-			return config.has_xai_key || Boolean(config.xai_model);
-	}
+export interface SingleCloudProviderPanelProps extends CloudProviderSharedProps {
+	provider: CloudProviderKey;
+}
+
+function CloudProviderFieldsBody({
+	meta,
+	config,
+	form,
+	cleared,
+	disabled,
+	testingProvider,
+	testResults,
+	onSecretChange,
+	onModelChange,
+	onAnthropicBaseUrlChange,
+	onToggleClear,
+	onTest,
+}: CloudProviderSharedProps & { meta: CloudProviderMeta }) {
+	const maskedValue =
+		meta.id === 'openai'
+			? config.openai_api_key_masked
+			: meta.id === 'anthropic'
+				? config.anthropic_api_key_masked
+				: config.xai_api_key_masked;
+	const secretValue = form[meta.secretField];
+	const modelValue = form[meta.modelField];
+	const isCleared = cleared[meta.id];
+	const hasKeyForTest =
+		!isCleared && (Boolean(secretValue.trim()) || Boolean(maskedValue));
+
+	return (
+		<>
+			<MaskedSecretInput
+				id={meta.secretId}
+				label={meta.secretLabel}
+				value={secretValue}
+				onChange={(val) => onSecretChange(meta.secretField, meta.id, val)}
+				maskedValue={maskedValue}
+				markedForClear={isCleared}
+				onToggleClear={() => onToggleClear(meta.id)}
+				placeholder={meta.secretPlaceholder}
+				disabled={disabled}
+				rightAction={
+					<TestConnectionButton
+						testing={testingProvider === meta.id}
+						disabled={disabled || !hasKeyForTest}
+						onClick={() => onTest(meta.id)}
+					/>
+				}
+			/>
+
+			<div className="px-5 py-4 bg-muted/15 space-y-4">
+				<div>
+					<label
+						htmlFor={meta.modelId}
+						className="block text-[12px] font-medium text-foreground mb-1.5"
+					>
+						Model ID(s)
+					</label>
+					<ModelTagInput
+						id={meta.modelId}
+						value={parseOrgModelIds(modelValue)}
+						onChange={(next) =>
+							onModelChange(meta.modelField, next.join(', '))
+						}
+						placeholder={meta.modelPlaceholder}
+						disabled={disabled}
+					/>
+				</div>
+
+				{meta.id === 'anthropic' && (
+					<div>
+						<label
+							htmlFor="anthropic-base-url"
+							className="block text-[12px] font-medium text-foreground mb-1.5"
+						>
+							Base URL{' '}
+							<span className="font-normal text-muted-foreground">
+								(optional)
+							</span>
+						</label>
+						<input
+							id="anthropic-base-url"
+							type="url"
+							value={form.anthropicBaseUrl}
+							onChange={(e) => onAnthropicBaseUrlChange(e.target.value)}
+							placeholder="https://api.anthropic.com"
+							disabled={disabled}
+							className={cn(settingsInputClass, 'font-mono text-[12.5px]')}
+						/>
+					</div>
+				)}
+
+				<TestResultFeedback result={testResults[meta.id]} />
+			</div>
+		</>
+	);
+}
+
+export function SingleCloudProviderPanel({
+	provider,
+	config,
+	...rest
+}: SingleCloudProviderPanelProps) {
+	const meta =
+		CLOUD_PROVIDER_CATALOG.find((item) => item.id === provider) ??
+		CLOUD_PROVIDER_CATALOG[0];
+	const configured = isProviderConfiguredInConfig(meta.id, config);
+
+	return (
+		<section>
+			<SectionHeader
+				title={meta.label}
+				description={meta.description}
+				rightSlot={
+					<span
+						className={cn(
+							'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium',
+							configured
+								? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+								: 'border-border bg-muted/50 text-muted-foreground',
+						)}
+					>
+						<span
+							className={cn(
+								'h-1.5 w-1.5 rounded-full',
+								configured ? 'bg-emerald-500' : 'bg-muted-foreground/50',
+							)}
+						/>
+						<span>{configured ? 'Configured' : 'Not configured'}</span>
+					</span>
+				}
+			/>
+
+			<Card className="divide-y divide-border/60">
+				<CloudProviderFieldsBody meta={meta} config={config} {...rest} />
+			</Card>
+		</section>
+	);
 }
 
 export function CloudProvidersCard({
@@ -125,12 +270,14 @@ export function CloudProvidersCard({
 	onAnthropicBaseUrlChange,
 	onToggleClear,
 	onTest,
-}: CloudProvidersCardProps) {
-	const [expanded, setExpanded] = useState<Record<CloudProviderKey, boolean>>(() => ({
-		openai: isProviderConfiguredInConfig('openai', config),
-		anthropic: isProviderConfiguredInConfig('anthropic', config),
-		xai: isProviderConfiguredInConfig('xai', config),
-	}));
+}: CloudProviderSharedProps) {
+	const [expanded, setExpanded] = useState<Record<CloudProviderKey, boolean>>(
+		() => ({
+			openai: isProviderConfiguredInConfig('openai', config),
+			anthropic: isProviderConfiguredInConfig('anthropic', config),
+			xai: isProviderConfiguredInConfig('xai', config),
+		}),
+	);
 
 	useEffect(() => {
 		setExpanded((prev) => ({
@@ -206,111 +353,31 @@ export function CloudProvidersCard({
 
 			<AnimatePresence initial={false}>
 				{CLOUD_PROVIDER_CATALOG.filter((meta) => expanded[meta.id]).map(
-					(meta) => {
-						const maskedValue =
-							meta.id === 'openai'
-								? config.openai_api_key_masked
-								: meta.id === 'anthropic'
-									? config.anthropic_api_key_masked
-									: config.xai_api_key_masked;
-						const secretValue = form[meta.secretField];
-						const modelValue = form[meta.modelField];
-						const isCleared = cleared[meta.id];
-						const hasKeyForTest =
-							!isCleared &&
-							(Boolean(secretValue.trim()) || Boolean(maskedValue));
-
-						return (
-							<motion.div
-								key={meta.id}
-								initial={{ opacity: 0, height: 0 }}
-								animate={{ opacity: 1, height: 'auto' }}
-								exit={{ opacity: 0, height: 0 }}
-								transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-								className="overflow-hidden divide-y divide-border/60"
-							>
-								<MaskedSecretInput
-									id={meta.secretId}
-									label={meta.secretLabel}
-									value={secretValue}
-									onChange={(val) =>
-										onSecretChange(meta.secretField, meta.id, val)
-									}
-									maskedValue={maskedValue}
-									markedForClear={isCleared}
-									onToggleClear={() => onToggleClear(meta.id)}
-									placeholder={meta.secretPlaceholder}
-									disabled={disabled}
-									rightAction={
-										<TestConnectionButton
-											testing={testingProvider === meta.id}
-											disabled={disabled || !hasKeyForTest}
-											onClick={() => onTest(meta.id)}
-										/>
-									}
-								/>
-
-								<div className="px-5 py-3.5 bg-muted/15 space-y-3">
-									<div
-										className={cn(
-											'grid gap-3',
-											meta.id === 'anthropic'
-												? 'grid-cols-1 sm:grid-cols-2'
-												: 'grid-cols-1',
-										)}
-									>
-										<div>
-											<label
-												htmlFor={meta.modelId}
-												className="block text-[12px] font-medium text-foreground mb-1"
-											>
-												Model ID(s)
-											</label>
-											<ModelTagInput
-												id={meta.modelId}
-												value={parseOrgModelIds(modelValue)}
-												onChange={(next) =>
-													onModelChange(meta.modelField, next.join(', '))
-												}
-												placeholder={meta.modelPlaceholder}
-												disabled={disabled}
-											/>
-										</div>
-
-										{meta.id === 'anthropic' && (
-											<div>
-												<label
-													htmlFor="anthropic-base-url"
-													className="block text-[12px] font-medium text-foreground mb-1"
-												>
-													Base URL{' '}
-													<span className="font-normal text-muted-foreground">
-														(optional)
-													</span>
-												</label>
-												<input
-													id="anthropic-base-url"
-													type="url"
-													value={form.anthropicBaseUrl}
-													onChange={(e) =>
-														onAnthropicBaseUrlChange(e.target.value)
-													}
-													placeholder="https://api.anthropic.com"
-													disabled={disabled}
-													className={cn(
-														settingsInputClass,
-														'font-mono text-[12.5px]',
-													)}
-												/>
-											</div>
-										)}
-									</div>
-
-									<TestResultFeedback result={testResults[meta.id]} />
-								</div>
-							</motion.div>
-						);
-					},
+					(meta) => (
+						<motion.div
+							key={meta.id}
+							initial={{ opacity: 0, height: 0 }}
+							animate={{ opacity: 1, height: 'auto' }}
+							exit={{ opacity: 0, height: 0 }}
+							transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+							className="overflow-hidden divide-y divide-border/60"
+						>
+							<CloudProviderFieldsBody
+								meta={meta}
+								config={config}
+								form={form}
+								cleared={cleared}
+								disabled={disabled}
+								testingProvider={testingProvider}
+								testResults={testResults}
+								onSecretChange={onSecretChange}
+								onModelChange={onModelChange}
+								onAnthropicBaseUrlChange={onAnthropicBaseUrlChange}
+								onToggleClear={onToggleClear}
+								onTest={onTest}
+							/>
+						</motion.div>
+					),
 				)}
 			</AnimatePresence>
 		</Card>

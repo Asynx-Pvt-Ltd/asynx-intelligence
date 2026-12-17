@@ -14,14 +14,15 @@ import {
 	formatVerificationLabel,
 	getCustomEndpointTestKey,
 } from '@/src/features/settings/lib/orgAiFormUtils';
+import type { OrgAiConfigResponse } from '@/src/features/settings/types/orgAiConfig';
 import { cn } from '@/src/lib/utils';
 import { CloudProvidersCard } from './CloudProvidersCard';
 import { EmbeddingProviderCard } from './EmbeddingProviderCard';
 import { SandboxUsageCard } from './OrgAiProviderFields';
 import { PrivateEndpointCard } from './PrivateEndpointCard';
-import { Card, SectionHeader } from './SettingsPrimitives';
+import { Card, Row, SectionHeader } from './SettingsPrimitives';
 
-const CUSTODY_PILLS = [
+export const CUSTODY_SPECS = [
 	{
 		label: 'Fernet Encrypted',
 		hint: 'Encrypted at rest; decrypted only in-memory per request.',
@@ -39,6 +40,131 @@ const CUSTODY_PILLS = [
 		hint: 'Unverified providers remain locked and never reroute silently.',
 	},
 ] as const;
+
+export function CustodySpecLedgerCard() {
+	return (
+		<Card>
+			<div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
+				<ShieldCheck className="h-4 w-4 text-primary shrink-0" />
+				<p className="text-[13px] font-medium text-foreground">
+					Custody & Isolation Ledger
+				</p>
+			</div>
+			<div className="divide-y divide-border/60">
+				{CUSTODY_SPECS.map((spec) => (
+					<div
+						key={spec.label}
+						className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-6 px-5 py-3"
+					>
+						<span className="text-[12.5px] font-medium text-foreground shrink-0">
+							{spec.label}
+						</span>
+						<span className="text-[12px] text-muted-foreground/85 sm:text-right">
+							{spec.hint}
+						</span>
+					</div>
+				))}
+			</div>
+		</Card>
+	);
+}
+
+export function AdminAccessCard({
+	title = 'Admin Access Required',
+	description = 'Only organization admins can manage BYOK keys and models.',
+}: {
+	title?: string;
+	description?: string;
+}) {
+	return (
+		<Card className="px-5 py-4">
+			<div className="flex items-center gap-3">
+				<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground">
+					<Lock className="h-4 w-4" />
+				</div>
+				<div>
+					<p className="text-[13px] font-semibold text-foreground">{title}</p>
+					<p className="text-[12px] text-muted-foreground">{description}</p>
+				</div>
+			</div>
+		</Card>
+	);
+}
+
+export interface ExecutionTierPanelProps {
+	config: OrgAiConfigResponse;
+	isAdmin: boolean;
+	reverting: boolean;
+	confirmRevert: boolean;
+	disabled: boolean;
+	onRevert: () => void;
+	onCancelRevert: () => void;
+}
+
+export function ExecutionTierPanel({
+	config,
+	isAdmin,
+	reverting,
+	confirmRevert,
+	disabled,
+	onRevert,
+	onCancelRevert,
+}: ExecutionTierPanelProps) {
+	return (
+		<section className="space-y-4">
+			<SectionHeader
+				title="Execution Tier"
+				description="Active custody mode, sandbox quota meters, and cryptographic guarantees"
+			/>
+
+			<SandboxUsageCard
+				isSandbox={config.is_sandbox}
+				usage={config.sandbox_usage}
+			/>
+
+			<CustodySpecLedgerCard />
+
+			{isAdmin && !config.is_sandbox && (
+				<Card>
+					<Row
+						label="Revert to Sandbox"
+						description="Remove organization BYOK credentials and return to managed GPT-5 Mini evaluation limits."
+						border={false}
+					>
+						<div className="flex items-center gap-2">
+							{confirmRevert && !reverting && (
+								<button
+									type="button"
+									onClick={onCancelRevert}
+									className="text-[12px] text-muted-foreground hover:text-foreground cursor-pointer px-1.5"
+								>
+									Cancel
+								</button>
+							)}
+							<button
+								type="button"
+								onClick={onRevert}
+								disabled={disabled}
+								className={cn(
+									'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-[12.5px] font-medium cursor-pointer transition-colors',
+									confirmRevert
+										? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
+										: 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive',
+									'disabled:cursor-not-allowed disabled:opacity-45',
+								)}
+							>
+								{reverting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+								<span>
+									{confirmRevert ? 'Confirm Revert' : 'Revert to Sandbox'}
+								</span>
+							</button>
+						</div>
+					</Row>
+				</Card>
+			)}
+		</section>
+	);
+}
 
 export default function OrgAiProvidersSection() {
 	const {
@@ -70,6 +196,8 @@ export default function OrgAiProvidersSection() {
 		updateCustomEndpoint,
 		handleCustomEndpointSecretChange,
 		toggleClearCustomEndpointKey,
+		discoveryByEndpointId,
+		discoverCustomEndpointModels,
 		handleTest,
 		handleSave,
 		handleRevertToSandbox,
@@ -118,40 +246,18 @@ export default function OrgAiProvidersSection() {
 			) : (
 				config && (
 					<>
-						<div className="flex flex-wrap items-center gap-1.5">
-							{CUSTODY_PILLS.map((pill) => (
-								<span
-									key={pill.label}
-									title={pill.hint}
-									className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground"
-								>
-									<ShieldCheck className="h-3 w-3 text-primary shrink-0" />
-									<span>{pill.label}</span>
-								</span>
-							))}
-						</div>
-
-						<SandboxUsageCard
-							isSandbox={config.is_sandbox}
-							usage={config.sandbox_usage}
+						<ExecutionTierPanel
+							config={config}
+							isAdmin={isAdmin}
+							reverting={reverting}
+							confirmRevert={confirmRevert}
+							disabled={actionsDisabled}
+							onRevert={() => void handleRevertToSandbox()}
+							onCancelRevert={() => setConfirmRevert(false)}
 						/>
 
 						{!isAdmin ? (
-							<Card className="px-5 py-4">
-								<div className="flex items-center gap-3">
-									<div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/50 text-muted-foreground">
-										<Lock className="h-4 w-4" />
-									</div>
-									<div>
-										<p className="text-[13px] font-semibold text-foreground">
-											Admin Access Required
-										</p>
-										<p className="text-[12px] text-muted-foreground">
-											Only organization admins can manage BYOK keys and models.
-										</p>
-									</div>
-								</div>
-							</Card>
+							<AdminAccessCard />
 						) : (
 							<form onSubmit={handleSave} className="space-y-3.5">
 								<CloudProvidersCard
@@ -175,6 +281,7 @@ export default function OrgAiProvidersSection() {
 									disabled={actionsDisabled}
 									testingEndpointId={testingEndpointId}
 									testResults={testResults}
+									discoveryByEndpointId={discoveryByEndpointId}
 									onAddEndpoint={addCustomEndpoint}
 									onRemoveEndpoint={removeCustomEndpoint}
 									onUpdateEndpoint={updateCustomEndpoint}
@@ -182,6 +289,9 @@ export default function OrgAiProvidersSection() {
 									onToggleClearEndpointKey={toggleClearCustomEndpointKey}
 									onTestEndpoint={(endpointId) =>
 										void handleTest(getCustomEndpointTestKey(endpointId))
+									}
+									onDiscoverEndpointModels={(endpointId, force) =>
+										void discoverCustomEndpointModels(endpointId, force)
 									}
 								/>
 
@@ -239,41 +349,7 @@ export default function OrgAiProvidersSection() {
 									)}
 								</AnimatePresence>
 
-								<div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-									<div className="flex items-center gap-2">
-										<button
-											type="button"
-											onClick={() => void handleRevertToSandbox()}
-											disabled={actionsDisabled || config.is_sandbox}
-											className={cn(
-												'inline-flex h-9 items-center gap-1.5 rounded-lg border px-3.5 text-[12.5px] font-medium cursor-pointer transition-colors',
-												confirmRevert
-													? 'border-destructive bg-destructive text-destructive-foreground hover:bg-destructive/90'
-													: 'border-border bg-card text-muted-foreground hover:border-destructive/40 hover:text-destructive',
-												'disabled:cursor-not-allowed disabled:opacity-45',
-											)}
-										>
-											{reverting && (
-												<Loader2 className="h-3.5 w-3.5 animate-spin" />
-											)}
-											<span>
-												{confirmRevert
-													? 'Confirm Revert'
-													: 'Revert to Sandbox'}
-											</span>
-										</button>
-
-										{confirmRevert && !reverting && (
-											<button
-												type="button"
-												onClick={() => setConfirmRevert(false)}
-												className="text-[12px] text-muted-foreground hover:text-foreground cursor-pointer px-1.5"
-											>
-												Cancel
-											</button>
-										)}
-									</div>
-
+								<div className="flex flex-wrap items-center justify-end gap-3 pt-1">
 									<button
 										type="submit"
 										disabled={

@@ -100,3 +100,16 @@ export interface OrgAiTestResponse {
 	latency_ms: number;
 	detail: string;
 }
+
+export interface OrgEndpointModelsRequest {
+	endpoint_id?: string | null;
+	api_key?: string | null;
+	base_url?: string | null;
+}
+
+export interface OrgEndpointModelsResponse {
+	ok: boolean;
+	models: string[];
+	latency_ms: number;
+	message: string;
+}

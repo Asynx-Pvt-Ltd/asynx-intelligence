@@ -1,9 +1,10 @@
 'use client';
 
-import { ArrowUpRight, Check, Lock } from 'lucide-react';
+import { ArrowUpRight, Check, Loader2, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
+import { useSlowLoadingHint } from '@/src/hooks/useSlowLoadingHint';
 import {
 	getCustodyMeta,
 	getProviderCustodyTier,
@@ -11,17 +12,40 @@ import {
 import { cn } from '@/src/lib/utils';
 import { Card, SectionHeader } from './SettingsPrimitives';
 
-export default function DefaultModelSection() {
+interface DefaultModelSectionProps {
+	onNavigateTab?: (tab: 'execution-tier' | 'openai') => void;
+}
+
+export default function DefaultModelSection({
+	onNavigateTab,
+}: DefaultModelSectionProps = {}) {
 	const { defaultModel, saveDefaultModel: handleModelChange } =
 		useDefaultModelPreference();
-	const { isLoaded, isAdmin, modelGroups, isProviderAvailable, config } =
-		useOrgAiAvailability();
+	const {
+		isLoaded,
+		isLoading,
+		isAdmin,
+		modelGroups,
+		isProviderAvailable,
+		config,
+	} = useOrgAiAvailability();
+	const isSlowLoading = useSlowLoadingHint(isLoading && !isLoaded, 2000);
 
 	return (
 		<section>
 			<SectionHeader
 				title="Default model"
 				description="Starting model for new threads"
+				rightSlot={
+					isLoading && !isLoaded ? (
+						<span className="inline-flex items-center gap-1.5 text-[11.5px] text-muted-foreground">
+							<Loader2 className="h-3 w-3 animate-spin text-primary shrink-0" />
+							<span>
+								{isSlowLoading ? 'Waking AI workspace…' : 'Syncing models…'}
+							</span>
+						</span>
+					) : undefined
+				}
 			/>
 			<Card>
 				<div className="divide-y divide-border">
@@ -39,13 +63,30 @@ export default function DefaultModelSection() {
 									</span>
 									{isLoaded &&
 										(!groupAvailable ? (
-											<Link
-												href="#ai-providers"
-												className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline underline-offset-2"
-											>
-												<span>{tierMeta.label}</span>
-												<ArrowUpRight className="h-3 w-3" />
-											</Link>
+											onNavigateTab ? (
+												<button
+													type="button"
+													onClick={() =>
+														onNavigateTab(
+															isAdmin && group.provider === 'OPENAI'
+																? 'openai'
+																: 'execution-tier',
+														)
+													}
+													className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline underline-offset-2 cursor-pointer"
+												>
+													<span>{tierMeta.label}</span>
+													<ArrowUpRight className="h-3 w-3" />
+												</button>
+											) : (
+												<Link
+													href="#ai-providers"
+													className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary hover:underline underline-offset-2"
+												>
+													<span>{tierMeta.label}</span>
+													<ArrowUpRight className="h-3 w-3" />
+												</Link>
+											)
 										) : (
 											<span
 												className={cn(
@@ -93,7 +134,7 @@ export default function DefaultModelSection() {
 												</p>
 												<p className="mt-0.5 text-[11.5px] text-muted-foreground">
 													{optionDisabled
-														? 'Locked — verify credentials in AI Providers above'
+														? 'Locked — verify credentials in AI Providers'
 														: option.description}
 												</p>
 											</div>

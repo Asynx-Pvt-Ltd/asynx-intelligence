@@ -13,7 +13,7 @@ import {
 	TestConnectionButton,
 	TestResultFeedback,
 } from './OrgAiProviderFields';
-import { Card } from './SettingsPrimitives';
+import { Card, SectionHeader } from './SettingsPrimitives';
 
 const EMBEDDING_OPTIONS: ReadonlyArray<{
 	value: OrgEmbeddingProvider;
@@ -58,17 +58,13 @@ export function EmbeddingProviderCard({
 	onTestPrivateEmbedding,
 }: EmbeddingProviderCardProps) {
 	return (
-		<Card>
-			<div className="border-b border-border px-5 py-3.5">
-				<p className="text-[13px] font-medium text-foreground">
-					Embeddings
-				</p>
-				<p className="mt-0.5 text-[11.5px] text-muted-foreground">
-					Vectorization provider for uploaded PDFs
-				</p>
-			</div>
-
-			<div className="p-5 space-y-4">
+		<section>
+			<SectionHeader
+				title="Embeddings"
+				description="Vectorization provider for uploaded PDFs"
+			/>
+			<Card>
+				<div className="p-5 space-y-4">
 				<div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 					{EMBEDDING_OPTIONS.map((option) => {
 						const active = embeddingProvider === option.value;
@@ -184,6 +180,7 @@ export function EmbeddingProviderCard({
 					)}
 				</AnimatePresence>
 			</div>
-		</Card>
+			</Card>
+		</section>
 	);
 }
