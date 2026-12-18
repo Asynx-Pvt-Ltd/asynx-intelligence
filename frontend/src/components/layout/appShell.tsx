@@ -94,9 +94,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 				aria-busy="true"
 				aria-label="Loading Keystone workspace"
 			>
-				<div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-primary shadow-xs">
-					<Logo className="w-5 h-5" />
-				</div>
+				<Logo className="w-6 h-6 text-primary" />
 				<div className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
 					<Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
 					<span>Preparing workspace…</span>

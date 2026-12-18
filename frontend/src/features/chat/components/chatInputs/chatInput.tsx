@@ -50,6 +50,7 @@ interface ChatInputProps {
 	placeholder?: string;
 	disabled?: boolean;
 	isSubmitting?: boolean;
+	hideModelSelector?: boolean;
 	promptSeed?: ChatInputPromptSeed;
 	className?: string;
 }
@@ -67,6 +68,7 @@ export default function ChatInput({
 	placeholder = `Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`,
 	disabled = false,
 	isSubmitting = false,
+	hideModelSelector = false,
 	promptSeed,
 	className,
 }: ChatInputProps) {
@@ -257,11 +259,13 @@ export default function ChatInput({
 					</div>
 
 					<div className="flex items-center gap-2">
-						<ModelSelector
-							value={selectedModel}
-							onChange={onModelChange}
-							disabled={disabled || isSending}
-						/>
+						{!hideModelSelector && (
+							<ModelSelector
+								value={selectedModel}
+								onChange={onModelChange}
+								disabled={disabled || isSending}
+							/>
+						)}
 
 						<AnimatePresence>
 							{showCount && (
@@ -280,10 +284,6 @@ export default function ChatInput({
 								</motion.span>
 							)}
 						</AnimatePresence>
-
-						<span className="hidden select-none text-[11px] text-muted-foreground/50 sm:inline">
-							↵ send
-						</span>
 
 						<motion.button
 							type="submit"

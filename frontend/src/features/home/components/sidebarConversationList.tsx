@@ -2,10 +2,12 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { RotateCcw } from 'lucide-react';
 import Link from 'next/link';
 import { cn } from '@/src/lib/utils';
 import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
 import type { Conversation } from '@/src/features/chat/types/chatHistory';
+import { useSlowLoadingHint } from '@/src/hooks/useSlowLoadingHint';
 import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 
 type Group = { label: string; chats: Conversation[] };
@@ -42,16 +44,60 @@ interface SidebarConversationListProps {
 	chats: Conversation[];
 	search: string;
 	pathname: string;
+	isLoading?: boolean;
+	error?: string | null;
+	onRetry?: () => void;
 	onSelectChat?: () => void;
 }
+
+const SKELETON_WIDTHS = ['78%', '62%', '86%', '54%', '72%'] as const;
 
 export default function SidebarConversationList({
 	chats,
 	search,
 	pathname,
+	isLoading = false,
+	error = null,
+	onRetry,
 	onSelectChat,
 }: SidebarConversationListProps) {
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
+	const isColdStarting = useSlowLoadingHint(isLoading && chats.length === 0, 2000);
+
+	if (isLoading && chats.length === 0) {
+		return (
+			<div className="space-y-2 px-1 py-2" aria-busy="true" aria-label="Loading threads">
+				{isColdStarting && (
+					<p className="px-1.5 pb-1 text-[11px] text-sidebar-foreground/65 animate-pulse">
+						Waking AI workspace…
+					</p>
+				)}
+				{SKELETON_WIDTHS.map((width, idx) => (
+					<div key={idx} className="flex items-center px-1.5 py-1.5">
+						<div className="h-3.5 rounded-md shimmer" style={{ width }} />
+					</div>
+				))}
+			</div>
+		);
+	}
+
+	if (error && chats.length === 0) {
+		return (
+			<div className="px-2.5 py-8 text-center space-y-2.5">
+				<p className="text-[12px] text-sidebar-foreground/70">{error}</p>
+				{onRetry && (
+					<button
+						type="button"
+						onClick={onRetry}
+						className="inline-flex items-center gap-1.5 rounded-lg border border-sidebar-border px-2.5 py-1 text-[11.5px] font-medium text-sidebar-foreground-active hover:bg-sidebar-accent cursor-pointer transition-colors"
+					>
+						<RotateCcw className="h-3 w-3" />
+						<span>Retry</span>
+					</button>
+				)}
+			</div>
+		);
+	}
 
 	const filteredChats = chats.filter((c) =>
 		c.title?.toLowerCase().includes(search.toLowerCase()),

@@ -1,7 +1,7 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import { ArrowUpRight, Check, ChevronDown, Lock } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, Loader2, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { type Dispatch, type SetStateAction } from 'react';
 import {
@@ -15,6 +15,7 @@ import {
 	type ChatModelId,
 } from '@/src/constants/chat/chatModels.constants';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
+import { useSlowLoadingHint } from '@/src/hooks/useSlowLoadingHint';
 import {
 	getActiveExecutionTier,
 	getCustodyMeta,
@@ -27,6 +28,7 @@ interface ModelSelectorProps {
 	onChange:
 		| Dispatch<SetStateAction<ChatModelId>>
 		| ((nextModel: ChatModelId) => void);
+	align?: 'start' | 'end';
 	className?: string;
 	disabled?: boolean;
 }
@@ -34,11 +36,13 @@ interface ModelSelectorProps {
 export default function ModelSelector({
 	value,
 	onChange,
+	align = 'end',
 	className,
 	disabled = false,
 }: ModelSelectorProps) {
 	const {
 		isLoaded,
+		isLoading,
 		isSandbox,
 		isAdmin,
 		modelGroups,
@@ -46,6 +50,8 @@ export default function ModelSelector({
 		config: orgConfig,
 	} = useOrgAiAvailability();
 
+	const loadingModels = isLoading && !isLoaded;
+	const isSlowLoading = useSlowLoadingHint(loadingModels, 2000);
 	const selected = getChatModelMeta(value, orgConfig);
 	const activeCustody = isLoaded
 		? getCustodyMeta(
@@ -73,37 +79,47 @@ export default function ModelSelector({
 					title={
 						activeCustody
 							? `${activeCustody.tooltipTitle} — ${activeCustody.tooltipBody}`
-							: undefined
+							: loadingModels
+								? isSlowLoading
+									? 'Waking AI workspace…'
+									: 'Loading organization models…'
+								: undefined
 					}
 				>
-					{activeCustody && (
-						<span
-							className={cn(
-								'h-1.5 w-1.5 rounded-full shrink-0',
-								activeCustody.dotClassName,
-							)}
-						/>
+					{loadingModels ? (
+						<Loader2 className="h-3 w-3 animate-spin text-muted-foreground/70 shrink-0" />
+					) : (
+						activeCustody && (
+							<span
+								className={cn(
+									'h-1.5 w-1.5 rounded-full shrink-0',
+									activeCustody.dotClassName,
+								)}
+							/>
+						)
 					)}
-					<span className="max-w-[160px] truncate">{selected.label}</span>
-					{activeCustody && (
-						<span
-							className={cn(
-								'hidden sm:inline-flex items-center rounded border px-1.5 py-0 text-[10px] leading-4',
-								activeCustody.badgeClassName,
-							)}
-						>
-							{activeCustody.shortLabel}
-						</span>
-					)}
-					<ChevronDown className="h-3 w-3 opacity-60 shrink-0" />
+					<span className="max-w-[180px] truncate text-[13px] font-medium text-foreground/90">
+						{selected.label}
+					</span>
+					<ChevronDown className="h-3.5 w-3.5 text-muted-foreground/70 shrink-0" />
 				</motion.button>
 			</DropdownMenuTrigger>
 
 			<DropdownMenuContent
-				align="end"
+				align={align}
 				sideOffset={8}
 				className="w-72 rounded-xl border border-border bg-popover p-1.5 shadow-lg"
 			>
+				{loadingModels && (
+					<div className="mb-1 flex items-center gap-1.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
+						<Loader2 className="h-3 w-3 animate-spin shrink-0" />
+						<span>
+							{isSlowLoading
+								? 'Waking AI workspace…'
+								: 'Loading org models…'}
+						</span>
+					</div>
+				)}
 				{modelGroups.map((group) => {
 					const groupAvailable =
 						!isLoaded || isProviderAvailable(group.provider);

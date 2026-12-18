@@ -2,12 +2,14 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDown } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/src/lib/utils';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import type { Message } from '@/src/features/chat/types/chatTypes';
 import { CustodyAdvisoryBar } from '@/src/components/chat/CustodyNotice';
+import { selectScopedFiles } from '@/src/features/documents/lib/documentUtils';
+import { useUploadStore } from '@/src/stores/document/uploadStore';
 import UserMessage from './UserMessage';
 import AssistantMessage from './AssistantMessage';
 import AsynxComposer from './AsynxComposer';
@@ -41,6 +43,11 @@ export default function AsynxThread({
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const isNearBottomRef = useRef(true);
 	const [showScrollBtn, setShowScrollBtn] = useState(false);
+	const allFiles = useUploadStore((s) => s.files);
+	const hasPendingAttachments = useMemo(
+		() => selectScopedFiles(allFiles, conversationId).length > 0,
+		[allFiles, conversationId],
+	);
 
 	const lastMessage = messages[messages.length - 1];
 	const streamTick = `${messages.length}-${lastMessage?.content?.length ?? 0}-${lastMessage?.reasoning_content?.length ?? 0}-${lastMessage?.error ?? ''}`;
@@ -175,7 +182,9 @@ export default function AsynxThread({
 				)}
 			>
 				<div className="mx-auto max-w-3xl space-y-2">
-					<CustodyAdvisoryBar modelId={selectedModel} compact />
+					{hasPendingAttachments && (
+						<CustodyAdvisoryBar modelId={selectedModel} compact />
+					)}
 					<AsynxComposer
 						selectedModel={selectedModel}
 						onModelChange={onModelChange}

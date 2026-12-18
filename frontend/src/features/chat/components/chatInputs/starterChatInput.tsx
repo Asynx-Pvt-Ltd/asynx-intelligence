@@ -1,15 +1,18 @@
 'use client';
 
 import Logo from '@/src/components/ui/logo';
-import { CustodyAdvisoryBar } from '@/src/components/chat/CustodyNotice';
 import {
 	createConversation,
 	updateConversation,
 } from '@/src/features/chat/lib/chatHistory';
 import { startThreadStream } from '@/src/features/chat/lib/threadStreamManager';
 import { useDocumentUpload } from '@/src/features/documents/hooks/useDocumentUpload';
-import { MAX_PDF_LABEL } from '@/src/features/documents/lib/documentUtils';
+import {
+	MAX_PDF_LABEL,
+	selectScopedFiles,
+} from '@/src/features/documents/lib/documentUtils';
 import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
+import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
@@ -22,7 +25,7 @@ import {
 	Layers,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChatSubmitPayload } from '@/src/features/chat/types/chatTypes';
 import ChatInput, { type ChatInputPromptSeed } from './chatInput';
 
@@ -73,12 +76,19 @@ const StarterChatInput = () => {
 		defaultModel: selectedModel,
 		setDefaultModel: setSelectedModel,
 	} = useDefaultModelPreference();
+	const { isLoaded: isOrgLoaded, isSandbox } = useOrgAiAvailability();
 	const { uploadFiles } = useDocumentUpload();
 
+	const allFiles = useUploadStore((s) => s.files);
 	const reconcileScope = useUploadStore((s) => s.reconcileScope);
 	const clearScope = useUploadStore((s) => s.clearScope);
 	const bumpConversationsDirty = useChatStore(
 		(state) => state.bumpConversationsDirty,
+	);
+
+	const scopedStarterFiles = useMemo(
+		() => selectScopedFiles(allFiles, STARTER_SCOPE),
+		[allFiles],
 	);
 
 	useEffect(() => {
@@ -160,13 +170,13 @@ const StarterChatInput = () => {
 	};
 
 	return (
-		<div className="mx-auto flex w-full max-w-[680px] flex-col gap-8 px-2 sm:px-4">
+		<div className="mx-auto flex w-full max-w-[680px] flex-col gap-10 px-2 sm:px-4">
 			{/* Unboxed Editorial Hero */}
 			<motion.div
 				initial={{ opacity: 0, y: 10 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-				className="flex flex-col items-center gap-3 text-center"
+				className="flex flex-col items-center gap-3.5 text-center"
 			>
 				<div className="flex items-center justify-center text-primary">
 					<Logo className="w-6 h-6" />
@@ -190,6 +200,7 @@ const StarterChatInput = () => {
 					selectedModel={selectedModel}
 					onModelChange={setSelectedModel}
 					scopeKey={STARTER_SCOPE}
+					hideModelSelector
 					isSubmitting={isSubmitting}
 					placeholder={`Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`}
 					promptSeed={promptSeed}
@@ -229,7 +240,7 @@ const StarterChatInput = () => {
 								title={item.description}
 								className={cn(
 									'group inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 cursor-pointer',
-									'border border-border/50 bg-transparent hover:bg-muted/60 hover:border-border/80',
+									'border border-border/45 bg-transparent hover:bg-muted/60 hover:border-border/80',
 									'text-[12px] font-medium text-muted-foreground hover:text-foreground',
 									'transition-colors duration-150',
 									'disabled:pointer-events-none disabled:opacity-40',
@@ -242,7 +253,15 @@ const StarterChatInput = () => {
 					})}
 				</div>
 
-				<CustodyAdvisoryBar modelId={selectedModel} />
+				{isOrgLoaded && isSandbox && scopedStarterFiles.length > 0 && (
+					<p
+						role="status"
+						className="flex items-center justify-center gap-1.5 text-center text-[11.5px] text-muted-foreground"
+					>
+						<span className="h-1.5 w-1.5 rounded-full bg-amber-500 shrink-0" />
+						<span>Sandbox baseline · Avoid confidential PII</span>
+					</p>
+				)}
 			</motion.div>
 		</div>
 	);

@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from 'react';
 import { getConversation, updateConversation } from '@/src/features/chat/lib/chatHistory';
 import type { Conversation } from '@/src/features/chat/types/chatHistory';
 import ConversationActionsMenu from '@/src/components/chat/ConversationActionsMenu';
+import { useSlowLoadingHint } from '@/src/hooks/useSlowLoadingHint';
 
 interface ChatNavbarProps {
 	chatId: string;
@@ -38,6 +39,7 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 	);
 
 	const activeModelId = searchParams.get('model') ?? conversation?.model_name;
+	const isSlowLoading = useSlowLoadingHint(isLoading, 2000);
 	const hasDocumentContext = Boolean(
 		threadVectorIndex || conversation?.vector_index,
 	);
@@ -152,7 +154,14 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 
 				<div className="min-w-0 flex-1">
 					{isLoading ? (
-						<div className="h-4 w-36 rounded shimmer" />
+						<div className="flex items-center gap-2.5">
+							<div className="h-4 w-36 rounded shimmer" />
+							{isSlowLoading && (
+								<span className="hidden sm:inline text-[11px] text-muted-foreground/75">
+									Waking AI workspace…
+								</span>
+							)}
+						</div>
 					) : isEditingTitle ? (
 						<div className="flex items-center gap-1.5">
 							<input

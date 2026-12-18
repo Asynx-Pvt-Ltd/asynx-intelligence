@@ -45,6 +45,9 @@ const Sidebar = ({
 	const pathname = usePathname();
 	const { isLoaded, isSignedIn, orgId } = useAuth();
 	const [chats, setChats] = useState<Conversation[]>([]);
+	const [isLoadingChats, setIsLoadingChats] = useState(true);
+	const [chatsError, setChatsError] = useState<string | null>(null);
+	const [retryTick, setRetryTick] = useState(0);
 	const [search, setSearch] = useState('');
 
 	const conversationsDirty = useChatStore((s) => s.conversationsDirty);
@@ -54,29 +57,46 @@ const Sidebar = ({
 	const closeMobile = useChatSidebarStore((state) => state.closeMobile);
 
 	useEffect(() => {
-		if (!isLoaded) return;
+		if (!isLoaded) {
+			setIsLoadingChats(true);
+			return;
+		}
 
 		if (!isSignedIn || !orgId) {
 			setChats([]);
+			setChatsError(null);
+			setIsLoadingChats(false);
 			return;
 		}
 
 		let cancelled = false;
+		setIsLoadingChats(true);
+		setChatsError(null);
+
 		const fetchConversations = async () => {
 			try {
 				const convs: Conversation[] = await getConversations();
 				if (!cancelled) {
 					setChats(convs);
+					setChatsError(null);
 				}
-			} catch {
-				/* ignore */
+			} catch (err) {
+				if (!cancelled) {
+					setChatsError(
+						err instanceof Error ? err.message : 'Unable to load threads.',
+					);
+				}
+			} finally {
+				if (!cancelled) {
+					setIsLoadingChats(false);
+				}
 			}
 		};
 		void fetchConversations();
 		return () => {
 			cancelled = true;
 		};
-	}, [conversationsDirty, isLoaded, isSignedIn, orgId]);
+	}, [conversationsDirty, isLoaded, isSignedIn, orgId, retryTick]);
 
 	useEffect(() => {
 		closeMobile();
@@ -186,6 +206,9 @@ const Sidebar = ({
 					chats={chats}
 					search={search}
 					pathname={pathname}
+					isLoading={isLoadingChats}
+					error={chatsError}
+					onRetry={() => setRetryTick((prev) => prev + 1)}
 					onSelectChat={isMobile ? closeMobile : undefined}
 				/>
 			</div>

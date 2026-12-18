@@ -118,10 +118,6 @@ export default function AsynxComposer({
 							disabled={disabled || isLoading}
 						/>
 
-						<span className="hidden select-none text-[11px] text-muted-foreground/50 sm:inline">
-							↵ send
-						</span>
-
 						{isLoading ? (
 							<ComposerPrimitive.Cancel asChild>
 								<button
