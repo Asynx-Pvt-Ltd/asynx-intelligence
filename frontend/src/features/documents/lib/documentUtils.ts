@@ -10,6 +10,8 @@ export const MAX_PDF_LABEL = '25 MB';
 export const SUPPORTED_DOCUMENT_EXTENSIONS = [
 	'.pdf',
 	'.docx',
+	'.xlsx',
+	'.pptx',
 	'.txt',
 	'.md',
 	'.markdown',
@@ -20,12 +22,14 @@ export const SUPPORTED_DOCUMENT_EXTENSIONS = [
 	'.log',
 ] as const;
 
-export const SUPPORTED_DOCUMENT_LABEL = 'PDF, DOCX, TXT, MD, CSV';
+export const SUPPORTED_DOCUMENT_LABEL = 'PDF, DOCX, XLSX, PPTX, TXT, MD, CSV';
 
 export const DOCUMENT_ACCEPT = [
 	...SUPPORTED_DOCUMENT_EXTENSIONS,
 	'application/pdf',
 	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+	'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	'text/plain',
 	'text/markdown',
 	'text/csv',
@@ -37,6 +41,16 @@ export const DOCUMENT_ACCEPT = [
 export function getFileExtension(fileName: string): string {
 	const idx = fileName.lastIndexOf('.');
 	return idx >= 0 ? fileName.slice(idx).toLowerCase() : '';
+}
+
+/**
+ * Returns a short uppercase format badge label for a document filename (e.g. `PDF`, `XLSX`).
+ */
+export function getDocumentFormatLabel(fileName: string): string {
+	const ext = getFileExtension(fileName);
+	if (!ext) return 'FILE';
+	const normalized = ext.slice(1).toUpperCase();
+	return normalized === 'MARKDOWN' ? 'MD' : normalized;
 }
 
 export function isSupportedDocumentExtension(fileName: string): boolean {
