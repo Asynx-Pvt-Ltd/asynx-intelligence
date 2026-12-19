@@ -54,20 +54,13 @@ export default function LiveExecutionStrip() {
 		>
 			<div className="mx-auto max-w-[1400px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
 				{/* Top Editorial Row */}
-				<div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between border-b border-white/12 pb-10">
-					<div className="max-w-2xl">
-						<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#6E9BFF]">
-							02 / LIVE EXECUTION INSTRUMENT
-						</p>
-						<h2 className="mt-3 font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-normal leading-[1.12] tracking-[-0.02em] text-white">
-							Inspect the path from prompt to grounded proof.
-						</h2>
-					</div>
-					<p className="max-w-md text-[14px] leading-relaxed text-[#9CA3B2]">
-						Switch deployment postures, choose a document parsing mode, and
-						trace how Keystone enforces tenant and key custody boundaries before a
-						single token streams.
+				<div className="border-b border-white/12 pb-8">
+					<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#6E9BFF]">
+						02 / LIVE EXECUTION
 					</p>
+					<h2 className="mt-3 font-serif text-3xl sm:text-4xl lg:text-[2.75rem] font-normal leading-[1.12] tracking-[-0.02em] text-white">
+						From prompt to grounded proof.
+					</h2>
 				</div>
 
 				{/* Hairline Posture Tabs + Parser Mode Switch */}
@@ -95,9 +88,6 @@ export default function LiveExecutionStrip() {
 								>
 									<span className="block text-[13px] font-medium tracking-wide">
 										{item.label}
-									</span>
-									<span className="hidden sm:block font-mono text-[10.5px] text-white/45 mt-0.5">
-										{item.subtitle}
 									</span>
 									{active && (
 										<motion.div
@@ -171,7 +161,10 @@ export default function LiveExecutionStrip() {
 										)}
 									/>
 								</div>
-								<p className="text-[13px] leading-relaxed line-clamp-2">
+								<p className="font-mono text-[11px] text-white/55 truncate">
+									{item.documentName}
+								</p>
+								<p className="text-[12.5px] leading-snug line-clamp-1">
 									&ldquo;{item.prompt}&rdquo;
 								</p>
 							</button>
@@ -206,7 +199,6 @@ export default function LiveExecutionStrip() {
 							<div className="border-l-2 border-white/25 pl-3 space-y-1">
 								<p className="text-[#8BB0FF]">{posture.credentialStep}</p>
 								<p className="text-white/60">{posture.gatewayLabel}</p>
-								<p className="text-white/45">{posture.endpointNote}</p>
 							</div>
 						</div>
 					</div>
@@ -232,29 +224,27 @@ export default function LiveExecutionStrip() {
 								Source: <span className="text-white">{scenario.documentName}</span>
 							</p>
 							<p className="text-white/60">
-								Parser Strategy:{' '}
+								Parser:{' '}
 								<span className="text-[#8BB0FF] uppercase">{parserMode}</span>
 								{parserMode === 'quality'
-									? ' (Tables & Multi-Column Fidelity)'
-									: ' (Rapid Chunk Ingestion)'}
+									? ' · Tables & Layout'
+									: ' · Rapid Chunks'}
 							</p>
 							<p className="text-white/60 border-b border-white/10 pb-3">
 								Namespace: org_asynx_eval_conv_01
 							</p>
 						</div>
 
-						<div className="space-y-4">
-							{scenario.chunks.map((chunk) => (
-								<div key={chunk.ref} className="space-y-1">
-									<p className="font-mono text-[10.5px] text-[#6E9BFF]">
-										{chunk.ref}
-									</p>
-									<p className="text-[12.5px] leading-relaxed text-white/75">
-										{chunk.excerpt}
-									</p>
-								</div>
-							))}
-						</div>
+						{scenario.chunks[0] && (
+							<div className="space-y-1">
+								<p className="font-mono text-[10.5px] text-[#6E9BFF]">
+									{scenario.chunks[0].ref}
+								</p>
+								<p className="text-[12.5px] leading-relaxed text-white/75">
+									{scenario.chunks[0].excerpt}
+								</p>
+							</div>
+						)}
 					</div>
 
 					{/* Col 03 — Transparent Reasoning & Output */}
@@ -293,14 +283,20 @@ export default function LiveExecutionStrip() {
 							<p className="font-serif text-[19px] text-white">
 								{scenario.outputHeadline}
 							</p>
-							{scenario.outputParagraphs.map((paragraph) => (
-								<p
-									key={paragraph}
-									className="text-[13.5px] leading-[1.65] text-white/80"
-								>
-									{paragraph}
-								</p>
-							))}
+							<ul className="space-y-1.5">
+								{scenario.outputBullets.map((bullet) => (
+									<li
+										key={bullet}
+										className="flex items-start gap-2.5 text-[13px] leading-relaxed text-white/80"
+									>
+										<span
+											aria-hidden="true"
+											className="mt-2 h-1 w-1 shrink-0 rounded-full bg-[#4F83FF]"
+										/>
+										<span>{bullet}</span>
+									</li>
+								))}
+							</ul>
 						</div>
 					</div>
 				</div>

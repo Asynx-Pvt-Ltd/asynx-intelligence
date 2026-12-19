@@ -359,10 +359,10 @@ export default function ArchitectureScrollytelling() {
 				{/* Section Heading */}
 				<div className="mb-14 max-w-3xl">
 					<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
-						03 / STRUCTURAL GUARANTEES
+						03 / ARCHITECTURE
 					</p>
 					<h2 className="mt-3 font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-normal leading-[1.12] tracking-[-0.02em] text-[#141413] dark:text-[#F2F4F7]">
-						Engineered for scrutiny by security, legal, and platform teams.
+						Built for security and platform review.
 					</h2>
 				</div>
 
@@ -381,7 +381,7 @@ export default function ArchitectureScrollytelling() {
 							/>
 						</div>
 
-						<div className="space-y-16 sm:pl-8 lg:space-y-28 lg:py-6">
+						<div className="space-y-14 sm:pl-8 lg:space-y-20 lg:py-6">
 							{STRUCTURAL_CHAPTERS.map((chapter, idx) => {
 								const isCurrent = idx === activeIndex;
 								return (

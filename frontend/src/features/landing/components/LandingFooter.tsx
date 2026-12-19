@@ -18,16 +18,13 @@ export default function LandingFooter({
 			<section className="mx-auto max-w-[1400px] px-5 py-24 sm:px-8 lg:px-12 lg:py-32">
 				<div className="max-w-3xl">
 					<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
-						04 / EVALUATE KEYSTONE
+						04 / GET STARTED
 					</p>
 					<h2 className="mt-4 font-serif text-4xl sm:text-5xl lg:text-[3.5rem] font-normal leading-[1.08] tracking-[-0.025em] text-[#141413] dark:text-[#F2F4F7]">
-						Put the architecture under real load.
+						Test Keystone with your own documents.
 					</h2>
 					<p className="mt-5 max-w-2xl text-[16px] leading-[1.7] text-[#141413]/75 dark:text-white/75">
-						Create an organization workspace in under a minute. Evaluate frontier
-						and self-hosted models side by side, upload an internal PDF to inspect
-						org-scoped PGVector retrieval, or connect your own Fernet-encrypted
-						BYOK credentials.
+						Launch an isolated organization workspace in under sixty seconds.
 					</p>
 
 					<div className="mt-9 flex flex-wrap items-center gap-4">

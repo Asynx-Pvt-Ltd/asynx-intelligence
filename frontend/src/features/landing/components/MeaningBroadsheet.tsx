@@ -22,7 +22,7 @@ export default function MeaningBroadsheet() {
 						01 / THE PRINCIPLE
 					</p>
 					<h2 className="mt-3 font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-normal leading-[1.12] tracking-[-0.02em] text-[#141413] dark:text-[#F2F4F7]">
-						Why an arch stands—and why fragmented AI collapses.
+						Why fragmented AI collapses.
 					</h2>
 				</div>
 
@@ -44,10 +44,7 @@ export default function MeaningBroadsheet() {
 								</span>
 							</div>
 							<p className="mt-3 text-[15px] leading-relaxed text-[#141413]/80 dark:text-white/80">
-								The central wedge-shaped stone at the crown of an arch that locks
-								every adjacent stone into structural compression and allows the span
-								to bear weight. Remove it, and the entire structure separates under
-								its own load.
+								The crown wedge that locks an arch under load; remove it, and spans separate.
 							</p>
 						</div>
 
@@ -77,8 +74,8 @@ export default function MeaningBroadsheet() {
 										)}
 									/>
 									{keystoneRemoved
-										? 'State: Keystone Removed (Restore)'
-										: 'State: Equilibrium Locked (Simulate Removal)'}
+										? 'Restore Keystone'
+										: 'Simulate Keystone Removal'}
 								</button>
 							</div>
 
@@ -196,26 +193,27 @@ export default function MeaningBroadsheet() {
 						</div>
 					</div>
 
-					{/* Right Column: Executive Essay & Hairline Invariant Ledger */}
+					{/* Right Column: Scannable Core Specs & Hairline Invariant Ledger */}
 					<div className="lg:col-span-6 lg:pl-12 flex flex-col justify-between space-y-10">
-						<div className="space-y-6 border-t border-[#141413]/12 pt-6 dark:border-white/10">
-							<p className="text-[16px] leading-[1.75] text-[#141413]/85 dark:text-white/85">
-								Enterprise AI fails in pieces. Strategy drafts architecture inside
-								one personal browser tab, legal extracts clauses in another, and
-								proprietary board PDFs get uploaded without organizational
-								boundaries or verifiable custody of API keys. Teams feel rapid
-								surface momentum while structural provenance erodes underneath.
-							</p>
-							<p className="text-[16px] leading-[1.75] text-[#141413]/85 dark:text-white/85">
-								<strong className="font-medium text-[#141413] dark:text-white">
-									Keystone by Asynx
-								</strong>{' '}
-								serves as the single wedge at the top of the span—locking frontier
-								models, private MLX and vLLM endpoints, org-isolated PGVector
-								retrieval, and encrypted BYOK credentials into one calm, verifiable
-								engineering system.
-							</p>
-						</div>
+						<ul className="space-y-3 border-t border-[#141413]/12 pt-6 dark:border-white/10">
+							{[
+								'Org-isolated vector storage',
+								'Encrypted BYOK custody',
+								'Unified model routing',
+								'Traceable reasoning output',
+							].map((spec) => (
+								<li
+									key={spec}
+									className="flex items-center gap-3 text-[15px] font-medium text-[#141413]/85 dark:text-white/85"
+								>
+									<span
+										aria-hidden="true"
+										className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#1D4ED8] dark:bg-[#4F83FF]"
+									/>
+									<span>{spec}</span>
+								</li>
+							))}
+						</ul>
 
 						{/* Hairline Invariant Table (No Cards) */}
 						<div className="divide-y divide-[#141413]/12 border-y border-[#141413]/12 dark:divide-white/10 dark:border-white/10">
@@ -224,7 +222,7 @@ export default function MeaningBroadsheet() {
 									Identity Boundary
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Clerk Organizations + BFF X-Tenant-Org-Id
+									Clerk + BFF Org ID
 								</span>
 							</div>
 							<div className="flex items-baseline justify-between gap-4 py-3.5">
@@ -232,7 +230,7 @@ export default function MeaningBroadsheet() {
 									Storage Partition
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Per-Org PGVector Namespaces
+									Per-Org PGVector
 								</span>
 							</div>
 							<div className="flex items-baseline justify-between gap-4 py-3.5">
@@ -240,7 +238,7 @@ export default function MeaningBroadsheet() {
 									Credential Custody
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Evaluation Sandbox or Fernet-Encrypted BYOK
+									Sandbox or Fernet BYOK
 								</span>
 							</div>
 							<div className="flex items-baseline justify-between gap-4 py-3.5">
@@ -248,7 +246,7 @@ export default function MeaningBroadsheet() {
 									Explicit Custody States
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Platform Sandbox · Org BYOK · Private Endpoint
+									Sandbox · BYOK · Private
 								</span>
 							</div>
 							<div className="flex items-baseline justify-between gap-4 py-3.5">
@@ -256,7 +254,7 @@ export default function MeaningBroadsheet() {
 									Fail-Closed Routing
 								</span>
 								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Verify-Before-Save · Zero Silent Fallback
+									Fail-Closed · Zero Fallback
 								</span>
 							</div>
 						</div>

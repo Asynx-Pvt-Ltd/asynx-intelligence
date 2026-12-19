@@ -30,17 +30,14 @@ export default function LandingPage() {
 						{/* Left Column — Editorial Thesis */}
 						<div className="lg:col-span-5 lg:border-r lg:border-[#141413]/12 lg:pr-10 dark:lg:border-white/10">
 							<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
-								ASYNX ENGINEERING · ENTERPRISE AI WORKSPACE
+								KEYSTONE BY ASYNX
 							</p>
 							<h1 className="mt-4 font-serif text-[2.4rem] sm:text-5xl lg:text-[3.35rem] font-normal leading-[1.06] tracking-[-0.025em] text-[#141413] dark:text-[#F2F4F7]">
-								The central stone that locks enterprise AI into equilibrium.
+								One governed core for enterprise AI.
 							</h1>
 							<p className="mt-5 text-[15.5px] leading-[1.7] text-[#141413]/75 dark:text-white/75">
-								In masonry, an arch leans toward collapse until a single wedge
-								— the <strong className="font-medium text-[#141413] dark:text-white">keystone</strong> — drops into the crown.
-								Keystone unites frontier and self-hosted models, org-isolated
-								PGVector retrieval, and encrypted BYOK custody into one
-								governed system.
+								Route cloud or self-hosted models with org-isolated PGVector RAG and
+								encrypted BYOK custody.
 							</p>
 
 							<div className="mt-8 flex flex-wrap items-center gap-4">
@@ -55,14 +52,13 @@ export default function LandingPage() {
 									onClick={() => scrollToSection('#live-trace')}
 									className="inline-flex h-10.5 items-center gap-1.5 border-b border-[#141413]/30 px-1 text-[13px] font-medium text-[#141413]/85 hover:border-[#1D4ED8] hover:text-[#1D4ED8] dark:border-white/30 dark:text-white/85 dark:hover:border-[#4F83FF] dark:hover:text-[#6E9BFF] transition-colors cursor-pointer"
 								>
-									<span>Inspect Live Trace</span>
+									<span>Live Trace</span>
 									<ArrowDownRight className="h-3.5 w-3.5" />
 								</button>
 							</div>
 
 							<p className="mt-8 border-t border-[#141413]/12 pt-4 font-mono text-[11px] leading-relaxed text-[#141413]/55 dark:border-white/10 dark:text-white/50">
-								Multi-tenant Clerk &amp; BFF isolation · Managed Sandbox, Cloud
-								BYOK, or Private Self-Hosted MLX / vLLM
+								Clerk Org Isolation · PGVector RAG · BYOK or Self-Hosted MLX
 							</p>
 						</div>
 
