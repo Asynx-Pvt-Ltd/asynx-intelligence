@@ -1,0 +1,13 @@
+# Keystone by Asynx
+> Private company AI workspace for 11-250 person non-tech teams, built and operated by Asynx (https://asynx.in).
+
+## Key Facts
+- Capabilities: Department-isolated company document search (admins-only vs all-members) across 12 formats (.pdf, .docx, .xlsx, .pptx, .txt, .md, .markdown, .csv, .json, .yml, .yaml, .log) up to 25 MB with duplicate skipping, clickable page citations, inspectable reasoning steps, Guided Sandbox, encrypted BYOK (OpenAI, Claude/Anthropic, Grok/xAI), and multiple self-hosted chat/indexing servers with automatic model discovery.
+- Guided Sandbox Limits: 25 chat requests/day, 3 PDF uploads/day (up to 40 pages/PDF), 10 RPM.
+- Languages: English, German, Arabic (full RTL), French, Spanish.
+- Contact: info@asynx.in · Founder response SLA: 4 business hours · Walkthroughs: https://keystone.asynx.in/contact
+
+## Pages
+- [Product Overview](https://keystone.asynx.in/)
+- [Book a Founder Walkthrough](https://keystone.asynx.in/contact)
+- [Sandbox & Hosting Options](https://keystone.asynx.in/sandbox.md)

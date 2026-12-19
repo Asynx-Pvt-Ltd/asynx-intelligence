@@ -1,5 +1,15 @@
+import type { Metadata } from 'next';
 import AuthWrapper from '@/src/features/auth/components/authWrapper';
 import { SignIn } from '@clerk/nextjs';
+
+export const metadata: Metadata = {
+	title: 'Sign In',
+	description: "Sign in to your organization's Keystone AI workspace.",
+	robots: {
+		index: false,
+		follow: false,
+	},
+};
 
 const clerkAppearance = {
 	variables: {

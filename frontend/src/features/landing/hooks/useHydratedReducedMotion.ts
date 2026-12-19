@@ -1,26 +1,29 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribe(callback: () => void): () => void {
+	if (typeof window === 'undefined') return () => {};
+	const media = window.matchMedia(REDUCED_MOTION_QUERY);
+	media.addEventListener('change', callback);
+	return () => media.removeEventListener('change', callback);
+}
+
+function getSnapshot(): boolean {
+	if (typeof window === 'undefined') return false;
+	return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+function getServerSnapshot(): boolean {
+	return false;
+}
 
 /**
- * Hydration-safe reduced-motion check. Always returns false on SSR and initial
- * hydration render, then reflects the user's OS setting after mount so
- * SSR/client trees never diverge.
+ * Hydration-safe reduced-motion check using `useSyncExternalStore`.
+ * Returns `false` during SSR/hydration, then stays synced with OS preference.
  */
 export function useHydratedReducedMotion(): boolean {
-	const [prefersReduced, setPrefersReduced] = useState(false);
-
-	useEffect(() => {
-		if (typeof window === 'undefined') return;
-		const media = window.matchMedia('(prefers-reduced-motion: reduce)');
-		setPrefersReduced(media.matches);
-
-		const onChange = (event: MediaQueryListEvent) => {
-			setPrefersReduced(event.matches);
-		};
-		media.addEventListener('change', onChange);
-		return () => media.removeEventListener('change', onChange);
-	}, []);
-
-	return prefersReduced;
+	return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 }

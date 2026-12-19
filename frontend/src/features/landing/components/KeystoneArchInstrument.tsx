@@ -7,6 +7,7 @@ import {
 	type ArchStone,
 } from '@/src/features/landing/data/landingContent';
 import { useHydratedReducedMotion } from '@/src/features/landing/hooks/useHydratedReducedMotion';
+import { useI18n } from '@/src/i18n/I18nProvider';
 
 interface StoneGeometry {
 	stone: ArchStone;
@@ -119,6 +120,7 @@ export default function KeystoneArchInstrument() {
 	const [activeId, setActiveId] = useState<string>('apex');
 	const shouldReduceMotion = useHydratedReducedMotion();
 	const { scrollYProgress } = useScroll();
+	const { t } = useI18n();
 
 	const leftConvergeX = useTransform(
 		scrollYProgress,
@@ -137,19 +139,23 @@ export default function KeystoneArchInstrument() {
 	);
 
 	const stones = useMemo(() => buildArchGeometry(), []);
-	const activeStone =
+	const activeStoneMeta =
 		ARCH_STONES.find((s) => s.id === activeId) ??
 		ARCH_STONES.find((s) => s.span === 'apex')!;
+	const localizedStone =
+		t.archInstrument.stones[
+			activeStoneMeta.id as keyof typeof t.archInstrument.stones
+		] ?? t.archInstrument.stones.apex;
 
 	return (
 		<div className="flex flex-col justify-between">
-			{/* Precision Architectural SVG Schematic */}
-			<div className="relative w-full">
+			{/* Precision Architectural SVG Schematic (kept LTR for coordinate & label geometry) */}
+			<div className="relative w-full" dir="ltr">
 				<svg
 					viewBox="0 0 640 390"
 					className="w-full h-auto overflow-visible select-none"
 					role="img"
-					aria-label="Interactive Keystone Arch Diagram uniting frontier models and organization-scoped RAG"
+					aria-label={t.archInstrument.ariaLabel}
 				>
 					{/* Subtle Construction Gridlines */}
 					<line
@@ -251,6 +257,10 @@ export default function KeystoneArchInstrument() {
 							.filter((item) => item.stone.span === 'left')
 							.map((item) => {
 								const selected = activeId === item.stone.id;
+								const stoneCopy =
+									t.archInstrument.stones[
+										item.stone.id as keyof typeof t.archInstrument.stones
+									];
 								return (
 									<g
 										key={item.stone.id}
@@ -264,7 +274,7 @@ export default function KeystoneArchInstrument() {
 										}}
 										role="button"
 										tabIndex={0}
-										aria-label={item.stone.title}
+										aria-label={stoneCopy?.title ?? item.stone.title}
 										className="cursor-pointer outline-none"
 									>
 										<path
@@ -306,6 +316,10 @@ export default function KeystoneArchInstrument() {
 							.filter((item) => item.stone.span === 'right')
 							.map((item) => {
 								const selected = activeId === item.stone.id;
+								const stoneCopy =
+									t.archInstrument.stones[
+										item.stone.id as keyof typeof t.archInstrument.stones
+									];
 								return (
 									<g
 										key={item.stone.id}
@@ -319,7 +333,7 @@ export default function KeystoneArchInstrument() {
 										}}
 										role="button"
 										tabIndex={0}
-										aria-label={item.stone.title}
+										aria-label={stoneCopy?.title ?? item.stone.title}
 										className="cursor-pointer outline-none"
 									>
 										<path
@@ -360,6 +374,10 @@ export default function KeystoneArchInstrument() {
 						.filter((item) => item.stone.span === 'apex')
 						.map((item) => {
 							const selected = activeId === item.stone.id;
+							const stoneCopy =
+								t.archInstrument.stones[
+									item.stone.id as keyof typeof t.archInstrument.stones
+								];
 							return (
 								<motion.g
 									key={item.stone.id}
@@ -374,7 +392,7 @@ export default function KeystoneArchInstrument() {
 									}}
 									role="button"
 									tabIndex={0}
-									aria-label={item.stone.title}
+									aria-label={stoneCopy?.title ?? item.stone.title}
 									className="cursor-pointer outline-none"
 								>
 									<motion.g
@@ -382,33 +400,33 @@ export default function KeystoneArchInstrument() {
 										animate={{ opacity: 1 }}
 										transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
 									>
-									<path
-										d={item.d}
-										fill={selected ? '#1D4ED8' : 'rgba(29, 78, 216, 0.22)'}
-										stroke={selected ? '#1D4ED8' : '#4F83FF'}
-										strokeWidth="1.75"
-									/>
-									<text
-										x={CX}
-										y={item.labelY - 2}
-										textAnchor="middle"
-										dominantBaseline="middle"
-										className={
-											selected
-												? 'fill-white font-serif text-[12px] font-medium tracking-[0.14em]'
-												: 'fill-[#1D4ED8] dark:fill-[#93B4FF] font-serif text-[12px] font-medium tracking-[0.14em]'
-										}
-									>
-										KEYSTONE
-									</text>
-									<text
-										x={CX}
-										y="66"
-										textAnchor="middle"
-										className="fill-[#1D4ED8] dark:fill-[#4F83FF] font-mono text-[9px] tracking-[0.2em] uppercase"
-									>
-										▼ LOAD EQUILIBRIUM
-									</text>
+										<path
+											d={item.d}
+											fill={selected ? '#1D4ED8' : 'rgba(29, 78, 216, 0.22)'}
+											stroke={selected ? '#1D4ED8' : '#4F83FF'}
+											strokeWidth="1.75"
+										/>
+										<text
+											x={CX}
+											y={item.labelY - 2}
+											textAnchor="middle"
+											dominantBaseline="middle"
+											className={
+												selected
+													? 'fill-white font-display text-[12px] font-semibold tracking-[0.14em]'
+													: 'fill-[#1D4ED8] dark:fill-[#93B4FF] font-display text-[12px] font-semibold tracking-[0.14em]'
+											}
+										>
+											KEYSTONE
+										</text>
+										<text
+											x={CX}
+											y="66"
+											textAnchor="middle"
+											className="fill-[#1D4ED8] dark:fill-[#4F83FF] font-mono text-[9px] tracking-[0.2em] uppercase"
+										>
+											▼ LOAD EQUILIBRIUM
+										</text>
 									</motion.g>
 								</motion.g>
 							);
@@ -416,18 +434,18 @@ export default function KeystoneArchInstrument() {
 				</svg>
 			</div>
 
-			{/* Borderless Architectural Marginalia Ledger */}
+			{/* Borderless Architectural Marginalia Ledger (localized, respects RTL) */}
 			<div className="mt-2 border-t border-[#141413]/12 pt-4 dark:border-white/12">
 				<div className="flex flex-wrap items-baseline justify-between gap-2">
-					<span className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
-						{activeStone.indexLabel} · {activeStone.title}
+					<span className="font-mono text-[10.5px] tracking-[0.16em] rtl:tracking-normal uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
+						{activeStoneMeta.indexLabel} · {localizedStone.title}
 					</span>
 					<span className="font-mono text-[10.5px] text-[#141413]/45 dark:text-white/40">
-						Click or hover any stone to trace load path
+						{t.archInstrument.clickHint}
 					</span>
 				</div>
 				<p className="mt-1.5 text-[13.5px] leading-relaxed text-[#141413]/75 dark:text-white/75 max-w-2xl">
-					{activeStone.marginalia}
+					{localizedStone.marginalia}
 				</p>
 			</div>
 		</div>

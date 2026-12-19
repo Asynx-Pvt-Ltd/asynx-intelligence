@@ -46,6 +46,7 @@ export default function StructuralTicker() {
 
 	return (
 		<section
+			dir="ltr"
 			aria-label="Supported models and architectural invariants"
 			className="relative overflow-hidden border-y border-[#141413]/12 bg-[#EFECE5] py-3.5 dark:border-white/10 dark:bg-[#11151D]"
 			onMouseEnter={() => setPaused(true)}

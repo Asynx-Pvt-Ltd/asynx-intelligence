@@ -2,64 +2,71 @@
 
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { COLLAPSE_FAILURES } from '@/src/features/landing/data/landingContent';
 import { useHydratedReducedMotion } from '@/src/features/landing/hooks/useHydratedReducedMotion';
+import { useI18n } from '@/src/i18n/I18nProvider';
 import { cn } from '@/src/lib/utils';
 
 export default function MeaningBroadsheet() {
 	const [keystoneRemoved, setKeystoneRemoved] = useState(false);
 	const shouldReduceMotion = useHydratedReducedMotion();
+	const { t } = useI18n();
 
 	return (
 		<section
-			id="meaning"
+			id="why-keystone"
 			className="scroll-mt-14 border-b border-[#141413]/12 dark:border-white/10"
 		>
 			<div className="mx-auto max-w-[1400px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
 				{/* Editorial Section Header */}
 				<div className="mb-12 max-w-3xl">
-					<p className="font-mono text-[11px] tracking-[0.2em] uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
-						01 / THE PRINCIPLE
+					<p className="font-mono text-[11px] tracking-[0.2em] rtl:tracking-normal uppercase text-[#1D4ED8] dark:text-[#4F83FF]">
+						{t.meaning.eyebrow}
 					</p>
-					<h2 className="mt-3 font-serif text-3xl sm:text-4xl lg:text-[2.85rem] font-normal leading-[1.12] tracking-[-0.02em] text-[#141413] dark:text-[#F2F4F7]">
-						Why fragmented AI collapses.
+					<h2 className="mt-3 font-display text-3xl sm:text-4xl lg:text-[2.85rem] font-semibold leading-[1.12] tracking-[-0.02em] rtl:tracking-normal text-[#141413] dark:text-[#F2F4F7]">
+						{t.meaning.headline}
 					</h2>
 				</div>
 
 				{/* Two-Column Editorial Broadsheet Split with Central 1px Hairline */}
 				<div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-0">
-					{/* Left Column: Dictionary & Interactive Structural Stress Toggle */}
-					<div className="lg:col-span-6 lg:border-r lg:border-[#141413]/12 lg:pr-12 dark:lg:border-white/10">
+					{/* Start Column: Dictionary & Interactive Structural Stress Toggle */}
+					<div className="lg:col-span-6 lg:border-e lg:border-[#141413]/12 lg:pe-12 dark:lg:border-white/10">
 						{/* Dictionary Lockup */}
 						<div className="border-t border-[#141413]/12 pt-6 dark:border-white/10">
 							<div className="flex flex-wrap items-baseline gap-3">
-								<span className="font-serif text-2xl sm:text-[1.75rem] italic text-[#141413] dark:text-[#F2F4F7]">
-									key·stone
+								<span
+									dir="ltr"
+									className="font-display text-2xl sm:text-[1.75rem] font-semibold text-[#141413] dark:text-[#F2F4F7]"
+								>
+									{t.meaning.word}
 								</span>
-								<span className="font-mono text-[12px] text-[#141413]/55 dark:text-white/50">
-									/ˈkēˌstōn/
+								<span
+									dir="ltr"
+									className="font-mono text-[12px] text-[#141413]/55 dark:text-white/50"
+								>
+									{t.meaning.phonetic}
 								</span>
-								<span className="font-mono text-[11px] uppercase tracking-widest text-[#1D4ED8] dark:text-[#4F83FF]">
-									noun · Architecture
+								<span className="font-mono text-[11px] uppercase tracking-widest rtl:tracking-normal text-[#1D4ED8] dark:text-[#4F83FF]">
+									{t.meaning.partOfSpeech}
 								</span>
 							</div>
 							<p className="mt-3 text-[15px] leading-relaxed text-[#141413]/80 dark:text-white/80">
-								The crown wedge that locks an arch under load; remove it, and spans separate.
+								{t.meaning.definition}
 							</p>
 						</div>
 
 						{/* Interactive Structural Stress Simulation */}
 						<div className="mt-10 border-t border-[#141413]/12 pt-6 dark:border-white/10">
 							<div className="flex flex-wrap items-center justify-between gap-3">
-								<span className="font-mono text-[10.5px] tracking-[0.16em] uppercase text-[#141413]/55 dark:text-white/55">
-									Structural Equilibrium Simulation
+								<span className="font-mono text-[10.5px] tracking-[0.16em] rtl:tracking-normal uppercase text-[#141413]/55 dark:text-white/55">
+									{t.meaning.simLabel}
 								</span>
 								<button
 									type="button"
 									onClick={() => setKeystoneRemoved((prev) => !prev)}
 									aria-pressed={keystoneRemoved}
 									className={cn(
-										'inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[11px] tracking-wide transition-colors cursor-pointer rounded-[2px]',
+										'inline-flex items-center gap-2 border px-3 py-1.5 font-mono text-[11px] tracking-wide rtl:tracking-normal transition-colors cursor-pointer rounded-[2px]',
 										keystoneRemoved
 											? 'border-[#B91C1C]/50 text-[#B91C1C] bg-[#B91C1C]/6 dark:border-red-400/50 dark:text-red-300 dark:bg-red-500/10'
 											: 'border-[#141413]/25 text-[#141413] hover:border-[#1D4ED8] dark:border-white/25 dark:text-white dark:hover:border-[#4F83FF]',
@@ -74,18 +81,18 @@ export default function MeaningBroadsheet() {
 										)}
 									/>
 									{keystoneRemoved
-										? 'Restore Keystone'
-										: 'Simulate Keystone Removal'}
+										? t.meaning.restoreBtn
+										: t.meaning.simulateBtn}
 								</button>
 							</div>
 
 							{/* Interactive Wireframe Diagram */}
-							<div className="mt-6">
+							<div className="mt-6" dir="ltr">
 								<svg
 									viewBox="0 0 460 175"
 									className="w-full h-auto overflow-visible"
 									role="img"
-									aria-label="Wireframe diagram illustrating arch stability with and without the keystone"
+									aria-label={t.meaning.archAria}
 								>
 									<line
 										x1="20"
@@ -153,7 +160,7 @@ export default function MeaningBroadsheet() {
 											textAnchor="middle"
 											className="fill-white font-mono text-[8.5px] tracking-[0.16em]"
 										>
-											KEYSTONE
+											{t.meaning.keystoneLabel}
 										</text>
 									</motion.g>
 
@@ -169,39 +176,35 @@ export default function MeaningBroadsheet() {
 										)}
 									>
 										{keystoneRemoved
-											? 'SPAN FAILURE · SILOS DRIFTING APART'
-											: 'LOAD DISTRIBUTED · TENANT & MODEL SPANS LOCKED'}
+											? t.meaning.statusFailure
+											: t.meaning.statusLocked}
 									</text>
 								</svg>
 
-								{/* Failure Modes Revealed Only When Removed (Borderless Ledger) */}
-								{keystoneRemoved && (
-									<div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 border-t border-[#B91C1C]/20 pt-4 dark:border-red-400/20">
-										{COLLAPSE_FAILURES.map((failure) => (
-											<div key={failure.id} className="space-y-0.5">
-												<p className="font-mono text-[11px] font-medium text-[#B91C1C] dark:text-red-300">
-													× {failure.label}
-												</p>
-												<p className="text-[12px] text-[#141413]/70 dark:text-white/65">
-													{failure.note}
-												</p>
-											</div>
-										))}
-									</div>
-								)}
+								{/* Failure Modes Breakdown (Borderless Ledger) */}
+								<div
+									dir="auto"
+									className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 border-t border-[#141413]/12 pt-4 dark:border-white/10"
+								>
+									{t.meaning.failures.map((failure) => (
+										<div key={failure.id} className="space-y-0.5 text-start">
+											<p className="font-mono text-[11px] font-medium text-[#B91C1C] dark:text-red-300">
+												× {failure.label}
+											</p>
+											<p className="text-[12px] text-[#141413]/70 dark:text-white/65">
+												{failure.note}
+											</p>
+										</div>
+									))}
+								</div>
 							</div>
 						</div>
 					</div>
 
-					{/* Right Column: Scannable Core Specs & Hairline Invariant Ledger */}
-					<div className="lg:col-span-6 lg:pl-12 flex flex-col justify-between space-y-10">
+					{/* End Column: Scannable Core Specs & Hairline Invariant Ledger */}
+					<div className="lg:col-span-6 lg:ps-12 flex flex-col justify-between space-y-10">
 						<ul className="space-y-3 border-t border-[#141413]/12 pt-6 dark:border-white/10">
-							{[
-								'Org-isolated vector storage',
-								'Encrypted BYOK custody',
-								'Unified model routing',
-								'Traceable reasoning output',
-							].map((spec) => (
+							{t.meaning.specs.map((spec) => (
 								<li
 									key={spec}
 									className="flex items-center gap-3 text-[15px] font-medium text-[#141413]/85 dark:text-white/85"
@@ -217,46 +220,19 @@ export default function MeaningBroadsheet() {
 
 						{/* Hairline Invariant Table (No Cards) */}
 						<div className="divide-y divide-[#141413]/12 border-y border-[#141413]/12 dark:divide-white/10 dark:border-white/10">
-							<div className="flex items-baseline justify-between gap-4 py-3.5">
-								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Identity Boundary
-								</span>
-								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Clerk + BFF Org ID
-								</span>
-							</div>
-							<div className="flex items-baseline justify-between gap-4 py-3.5">
-								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Storage Partition
-								</span>
-								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Per-Org PGVector
-								</span>
-							</div>
-							<div className="flex items-baseline justify-between gap-4 py-3.5">
-								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Credential Custody
-								</span>
-								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Sandbox or Fernet BYOK
-								</span>
-							</div>
-							<div className="flex items-baseline justify-between gap-4 py-3.5">
-								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Explicit Custody States
-								</span>
-								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Sandbox · BYOK · Private
-								</span>
-							</div>
-							<div className="flex items-baseline justify-between gap-4 py-3.5">
-								<span className="font-mono text-[11px] uppercase tracking-wider text-[#141413]/55 dark:text-white/50">
-									Fail-Closed Routing
-								</span>
-								<span className="text-[13px] font-medium text-[#141413] dark:text-white text-right">
-									Fail-Closed · Zero Fallback
-								</span>
-							</div>
+							{t.meaning.invariants.map((row) => (
+								<div
+									key={row.key}
+									className="flex items-baseline justify-between gap-4 py-3.5"
+								>
+									<span className="font-mono text-[11px] uppercase tracking-wider rtl:tracking-normal text-[#141413]/55 dark:text-white/50">
+										{row.key}
+									</span>
+									<span className="text-[13px] font-medium text-[#141413] dark:text-white text-end">
+										{row.value}
+									</span>
+								</div>
+							))}
 						</div>
 					</div>
 				</div>
