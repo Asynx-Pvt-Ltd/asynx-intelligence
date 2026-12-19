@@ -1,5 +1,6 @@
 'use client';
 
+import ContextScopePicker from '@/src/components/chat/ContextScopePicker';
 import Logo from '@/src/components/ui/logo';
 import {
 	createConversation,
@@ -15,7 +16,9 @@ import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { cn } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
+import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
+import { resolveOrgChatModel } from '@/src/stores/org/orgAiConfigStore';
 import { useAuth } from '@clerk/nextjs';
 import { motion } from 'framer-motion';
 import {
@@ -91,10 +94,16 @@ const StarterChatInput = () => {
 		[allFiles],
 	);
 
+	const [prevOrgId, setPrevOrgId] = useState(orgId);
+	if (prevOrgId !== orgId) {
+		setPrevOrgId(orgId);
+		setSubmitError(null);
+	}
+
 	useEffect(() => {
 		draftConversationPromiseRef.current = null;
 		clearScope(STARTER_SCOPE);
-		setSubmitError(null);
+		useChatThreadStore.getState().clearContextScope(STARTER_SCOPE);
 	}, [orgId, clearScope]);
 
 	const handleFilesSelected = (selectedFiles: File[]) => {
@@ -148,15 +157,24 @@ const StarterChatInput = () => {
 				conversationId = conversation.id;
 			}
 
+			const effectiveModel = await resolveOrgChatModel(orgId, selectedModel);
+			if (effectiveModel !== selectedModel) {
+				setSelectedModel(effectiveModel);
+			}
 			draftConversationPromiseRef.current = null;
+			useChatThreadStore
+				.getState()
+				.moveContextScope(STARTER_SCOPE, conversationId);
 			bumpConversationsDirty();
 			void startThreadStream({
 				chatId: conversationId,
 				prompt,
 				files: useUploadStore.getState().files,
-				model: selectedModel,
+				model: effectiveModel,
 			});
-			router.push(`/chat/${conversationId}?model=${selectedModel}`);
+			router.push(
+				`/chat/${conversationId}?model=${encodeURIComponent(effectiveModel)}`,
+			);
 		} catch (err) {
 			setSubmitError(
 				err instanceof Error
@@ -182,7 +200,7 @@ const StarterChatInput = () => {
 					<Logo className="w-6 h-6" />
 				</div>
 
-				<h1 className="font-heading text-3xl sm:text-[36px] font-normal tracking-tight text-foreground leading-tight">
+				<h1 className="font-display text-3xl sm:text-[36px] font-semibold tracking-tight text-foreground leading-tight">
 					What are we analyzing?
 				</h1>
 			</motion.div>
@@ -194,17 +212,25 @@ const StarterChatInput = () => {
 				transition={{ duration: 0.28, delay: 0.06, ease: [0.22, 1, 0.36, 1] }}
 				className="w-full space-y-4"
 			>
-				<ChatInput
-					onSubmit={handleCreateConversation}
-					onFilesSelected={handleFilesSelected}
-					selectedModel={selectedModel}
-					onModelChange={setSelectedModel}
-					scopeKey={STARTER_SCOPE}
-					hideModelSelector
-					isSubmitting={isSubmitting}
-					placeholder={`Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`}
-					promptSeed={promptSeed}
-				/>
+				<div className="relative" data-tour="tour-composer">
+					<ChatInput
+						onSubmit={handleCreateConversation}
+						onFilesSelected={handleFilesSelected}
+						selectedModel={selectedModel}
+						onModelChange={setSelectedModel}
+						scopeKey={STARTER_SCOPE}
+						hideModelSelector
+						isSubmitting={isSubmitting}
+						placeholder={`Ask anything or attach a file (up to ${MAX_PDF_LABEL})…`}
+						promptSeed={promptSeed}
+					/>
+					<div className="absolute left-12 bottom-2.5 z-10">
+						<ContextScopePicker
+							scopeKey={STARTER_SCOPE}
+							disabled={isSubmitting}
+						/>
+					</div>
+				</div>
 				{submitError && (
 					<p
 						role="alert"

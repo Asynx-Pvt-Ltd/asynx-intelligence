@@ -1,15 +1,16 @@
 'use client';
 
+import WorkspaceSearchDialog from '@/src/components/chat/WorkspaceSearchDialog';
+import { HelpMenuButton } from '@/src/components/tutorial/HelpMenuButton';
 import Logo from '@/src/components/ui/logo';
 import { ThemeToggle } from '@/src/components/ui/themeToggle';
-import { cn } from '@/src/lib/utils';
+import { cn, isMacPlatform } from '@/src/lib/utils';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { OrganizationSwitcher, useAuth, UserButton } from '@clerk/nextjs';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
 	FileText,
-	Keyboard,
 	MessageSquarePlus,
 	PanelLeft,
 	Search,
@@ -27,7 +28,6 @@ interface SidebarProps {
 	className?: string;
 	style?: React.CSSProperties;
 	onNewChat: () => void;
-	onOpenSettings?: () => void;
 }
 
 const iconBtn = cn(
@@ -40,7 +40,6 @@ const Sidebar = ({
 	className = '',
 	style = {},
 	onNewChat,
-	onOpenSettings,
 }: SidebarProps) => {
 	const pathname = usePathname();
 	const { isLoaded, isSignedIn, orgId } = useAuth();
@@ -48,7 +47,7 @@ const Sidebar = ({
 	const [isLoadingChats, setIsLoadingChats] = useState(true);
 	const [chatsError, setChatsError] = useState<string | null>(null);
 	const [retryTick, setRetryTick] = useState(0);
-	const [search, setSearch] = useState('');
+	const [workspaceSearchOpen, setWorkspaceSearchOpen] = useState(false);
 
 	const conversationsDirty = useChatStore((s) => s.conversationsDirty);
 	const isOpen = useChatSidebarStore((state) => state.isOpen);
@@ -56,24 +55,29 @@ const Sidebar = ({
 	const isMobileOpen = useChatSidebarStore((state) => state.isMobileOpen);
 	const closeMobile = useChatSidebarStore((state) => state.closeMobile);
 
-	useEffect(() => {
+	const [prevAuthKey, setPrevAuthKey] = useState(`${isLoaded}:${isSignedIn}:${orgId ?? ''}`);
+	const authKey = `${isLoaded}:${isSignedIn}:${orgId ?? ''}`;
+	if (prevAuthKey !== authKey) {
+		setPrevAuthKey(authKey);
 		if (!isLoaded) {
 			setIsLoadingChats(true);
-			return;
-		}
-
-		if (!isSignedIn || !orgId) {
+		} else if (!isSignedIn || !orgId) {
 			setChats([]);
 			setChatsError(null);
 			setIsLoadingChats(false);
+		}
+	}
+
+	useEffect(() => {
+		if (!isLoaded || !isSignedIn || !orgId) {
 			return;
 		}
 
 		let cancelled = false;
-		setIsLoadingChats(true);
-		setChatsError(null);
 
 		const fetchConversations = async () => {
+			setIsLoadingChats(true);
+			setChatsError(null);
 			try {
 				const convs: Conversation[] = await getConversations();
 				if (!cancelled) {
@@ -101,6 +105,18 @@ const Sidebar = ({
 	useEffect(() => {
 		closeMobile();
 	}, [pathname, closeMobile]);
+
+	useEffect(() => {
+		const handler = (e: KeyboardEvent) => {
+			const modKey = isMacPlatform() ? e.metaKey : e.ctrlKey;
+			if (modKey && e.key.toLowerCase() === 'k') {
+				e.preventDefault();
+				setWorkspaceSearchOpen((prev) => !prev);
+			}
+		};
+		window.addEventListener('keydown', handler);
+		return () => window.removeEventListener('keydown', handler);
+	}, []);
 
 	const renderConversationsPanel = (isMobile: boolean) => (
 		<div className="flex flex-1 flex-col min-w-0 overflow-hidden">
@@ -179,32 +195,37 @@ const Sidebar = ({
 				</div>
 			)}
 
-			{/* Search */}
+			{/* Global Search Trigger */}
 			<div className="px-2.5 pb-3 shrink-0">
-				<div className="relative flex items-center">
-					<Search className="absolute left-2.5 h-3.5 w-3.5 text-sidebar-foreground/50 pointer-events-none shrink-0" />
-					<input
-						type="search"
-						placeholder="Search…"
-						value={search}
-						onChange={(e) => setSearch(e.target.value)}
-						aria-label="Search conversations"
-						className={cn(
-							'w-full h-8 rounded-lg pl-8 pr-2.5 text-[12.5px]',
-							'bg-background/60 border border-sidebar-border/60',
-							'text-sidebar-foreground-active placeholder:text-sidebar-foreground/45',
-							'outline-none focus:ring-1 focus:ring-sidebar-primary/35 focus:border-sidebar-primary/40',
-							'transition-all duration-150',
-						)}
-					/>
-				</div>
+				<button
+					type="button"
+					onClick={() => {
+						setWorkspaceSearchOpen(true);
+						if (isMobile) closeMobile();
+					}}
+					aria-label="Search workspace (⌘K)"
+					className={cn(
+						'flex w-full h-8 items-center justify-between gap-2 rounded-lg px-2.5 text-[12.5px] cursor-pointer',
+						'bg-background/60 border border-sidebar-border/60',
+						'text-sidebar-foreground/60 hover:text-sidebar-foreground-active hover:border-sidebar-primary/40',
+						'transition-all duration-150',
+					)}
+				>
+					<span className="flex items-center gap-2 min-w-0">
+						<Search className="h-3.5 w-3.5 shrink-0" />
+						<span className="truncate">Search…</span>
+					</span>
+					<kbd className="hidden sm:inline-flex h-4.5 items-center rounded border border-sidebar-border/70 bg-sidebar/80 px-1 font-mono text-[10px] text-sidebar-foreground/65">
+						⌘K
+					</kbd>
+				</button>
 			</div>
 
 			{/* Conversation list */}
 			<div className="flex-1 overflow-y-auto px-2 pb-3 scrollbar-thin">
 				<SidebarConversationList
 					chats={chats}
-					search={search}
+					search=""
 					pathname={pathname}
 					isLoading={isLoadingChats}
 					error={chatsError}
@@ -230,6 +251,12 @@ const Sidebar = ({
 						}}
 					/>
 					<div className="flex items-center gap-1">
+						<HelpMenuButton
+							side="top"
+							align="end"
+							onAction={closeMobile}
+							className="text-sidebar-foreground hover:text-sidebar-foreground-active hover:bg-sidebar-accent"
+						/>
 						<ThemeToggle side="top" />
 						<UserButton
 							appearance={{
@@ -279,6 +306,7 @@ const Sidebar = ({
 						<button
 							type="button"
 							onClick={onNewChat}
+							data-tour="tour-new-chat"
 							title="New thread"
 							aria-label="New thread"
 							className={iconBtn}
@@ -286,10 +314,21 @@ const Sidebar = ({
 							<MessageSquarePlus className="h-4 w-4" />
 						</button>
 
+						<button
+							type="button"
+							onClick={() => setWorkspaceSearchOpen(true)}
+							title="Search workspace (⌘K)"
+							aria-label="Search workspace"
+							className={iconBtn}
+						>
+							<Search className="h-4 w-4" />
+						</button>
+
 						<div className="my-1 h-px w-5 bg-sidebar-border" aria-hidden />
 
 						<Link
 							href="/documents"
+							data-tour="tour-documents"
 							title="Documents"
 							aria-label="Documents"
 							className={cn(
@@ -303,6 +342,7 @@ const Sidebar = ({
 
 						<Link
 							href="/settings"
+							data-tour="tour-settings"
 							title="Settings"
 							aria-label="Settings"
 							className={cn(
@@ -316,17 +356,11 @@ const Sidebar = ({
 					</div>
 
 					<div className="flex flex-col items-center gap-1.5 pb-1">
-						{onOpenSettings && (
-							<button
-								type="button"
-								onClick={onOpenSettings}
-								title="Keyboard shortcuts (⌘/)"
-								aria-label="Keyboard shortcuts"
-								className={iconBtn}
-							>
-								<Keyboard className="h-4 w-4" />
-							</button>
-						)}
+						<HelpMenuButton
+							side="right"
+							align="end"
+							className={iconBtn}
+						/>
 
 						<ThemeToggle className="text-sidebar-foreground hover:text-sidebar-foreground-active hover:bg-sidebar-accent" />
 
@@ -407,6 +441,11 @@ const Sidebar = ({
 					</div>
 				)}
 			</AnimatePresence>
+
+			<WorkspaceSearchDialog
+				open={workspaceSearchOpen}
+				onOpenChange={setWorkspaceSearchOpen}
+			/>
 		</>
 	);
 };

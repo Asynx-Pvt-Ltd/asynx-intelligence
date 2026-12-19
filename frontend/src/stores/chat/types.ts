@@ -1,4 +1,8 @@
-import type { Message } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatContextScope,
+	ChatSource,
+	Message,
+} from '@/src/features/chat/types/chatTypes';
 
 export interface ChatStoreProps {
 	pendingPrompt: string;
@@ -35,14 +39,24 @@ export interface ChatThreadEntry {
 export interface StreamChunkUpdate {
 	token?: string;
 	reasoning?: string;
+	sources?: ChatSource[];
 	reasoningDurationMs?: number;
 	modelName: string;
 }
 
 export interface ChatThreadStoreState {
 	threads: Record<string, ChatThreadEntry>;
+	contextScopes: Record<string, ChatContextScope>;
 	activeChatId: string | null;
 	setActiveChatId: (chatId: string | null) => void;
+	setContextScope: (
+		scopeKey: string,
+		updater:
+			| Partial<ChatContextScope>
+			| ((prev: ChatContextScope) => ChatContextScope),
+	) => void;
+	moveContextScope: (fromKey: string, toKey: string) => void;
+	clearContextScope: (scopeKey: string) => void;
 	hydrateThread: (
 		chatId: string,
 		messages: Message[],

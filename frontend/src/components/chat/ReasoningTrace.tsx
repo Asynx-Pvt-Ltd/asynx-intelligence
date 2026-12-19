@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/src/lib/utils';
@@ -19,13 +19,14 @@ export default function ReasoningTrace({
 	isStreamingReasoning = false,
 	durationMs,
 }: ReasoningTraceProps) {
-	const [isOpen, setIsOpen] = useState(isStreamingReasoning);
+	const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+	const [autoOpened, setAutoOpened] = useState(isStreamingReasoning);
 
-	useEffect(() => {
-		if (isStreamingReasoning) {
-			setIsOpen(true);
-		}
-	}, [isStreamingReasoning]);
+	if (isStreamingReasoning && !autoOpened) {
+		setAutoOpened(true);
+	}
+
+	const isOpen = manualOpen ?? autoOpened;
 
 	const trimmed = content.trim();
 	if (!trimmed && !isStreamingReasoning) {
@@ -45,7 +46,7 @@ export default function ReasoningTrace({
 		<div className="py-0.5">
 			<button
 				type="button"
-				onClick={() => setIsOpen((v) => !v)}
+				onClick={() => setManualOpen(!(manualOpen ?? autoOpened))}
 				aria-expanded={isOpen}
 				className={cn(
 					'inline-flex items-center gap-2 rounded-lg px-2 py-1 -ml-2 text-left cursor-pointer',

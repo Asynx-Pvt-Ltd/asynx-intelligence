@@ -14,6 +14,7 @@ import {
 } from '@/src/features/documents/lib/documentUtils';
 import type { UploadingFile } from '@/src/features/documents/types/documentTypes';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
+import ContextScopePicker from '@/src/components/chat/ContextScopePicker';
 import ModelSelector from '@/src/components/chat/ModelSelector';
 
 interface AsynxComposerProps {
@@ -108,6 +109,10 @@ export default function AsynxComposer({
 							disabled={disabled || isLoading}
 							multiple
 							className="contents"
+						/>
+						<ContextScopePicker
+							scopeKey={conversationId}
+							disabled={disabled || isLoading}
 						/>
 					</div>
 

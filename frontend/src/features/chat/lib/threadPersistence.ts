@@ -1,6 +1,9 @@
 import { addConversationMessage } from '@/src/features/chat/lib/chatHistory';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
-import type { Message } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatSource,
+	Message,
+} from '@/src/features/chat/types/chatTypes';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
@@ -98,6 +101,7 @@ export async function persistAssistantReply(
 	content: string,
 	reasoning: string,
 	model: ChatModel,
+	sources?: ChatSource[],
 ): Promise<void> {
 	if (!hasContentOrReasoning(content, reasoning)) return;
 
@@ -108,6 +112,7 @@ export async function persistAssistantReply(
 			reasoning_content: reasoning,
 			model_name: model,
 			attached_files: [],
+			...(sources && sources.length > 0 ? { sources } : {}),
 		});
 		unpersistedAssistantMessageIds.delete(assistantMessageId);
 		if (saved.id) {

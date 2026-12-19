@@ -113,13 +113,22 @@ export default function ChatInput({
 		el.style.height = `${Math.min(el.scrollHeight, MAX_LINES * LINE_HEIGHT + 16)}px`;
 	};
 
+	const [prevSeedVersion, setPrevSeedVersion] = useState(
+		promptSeed?.version ?? 0,
+	);
+	if (promptSeed && promptSeed.version !== prevSeedVersion) {
+		setPrevSeedVersion(promptSeed.version);
+		if (promptSeed.version > 0) {
+			setPrompt(promptSeed.text);
+		}
+	}
+
 	useEffect(() => {
 		resizeTextarea();
 	}, [prompt]);
 
 	useEffect(() => {
 		if (!promptSeed || promptSeed.version === 0) return;
-		setPrompt(promptSeed.text);
 		if (rafRef.current !== null) {
 			cancelAnimationFrame(rafRef.current);
 		}

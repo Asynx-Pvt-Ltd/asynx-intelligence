@@ -26,21 +26,29 @@ interface UseChatModelSyncProps {
 }
 
 /**
- * Synchronizes the active chat model state with the `?model=` URL search parameter.
+ * Synchronizes the active chat model state with the `?model=` URL search parameter
+ * and reconciles unavailable/stale models to `firstAvailableModel` once org config loads.
  */
 export const useChatModelSync = ({ model }: UseChatModelSyncProps) => {
 	const { params, pathname, router } = useParams();
 	const { isLoaded, isModelAvailable, firstAvailableModel } =
 		useOrgAiAvailability();
 
-	const [selectedModel, setSelectedModel] = useState<ChatModel>(() =>
-		getModelFromParams(params, model),
-	);
+	const modelFromUrl = getModelFromParams(params, model);
+	const [selectedModel, setSelectedModel] = useState<ChatModel>(modelFromUrl);
+	const [prevUrlModel, setPrevUrlModel] = useState<ChatModel>(modelFromUrl);
 
-	const handleModelChange = useCallback(
+	if (prevUrlModel !== modelFromUrl) {
+		setPrevUrlModel(modelFromUrl);
+		setSelectedModel(modelFromUrl);
+	}
+
+	const needsReconcile =
+		isLoaded && selectedModel === modelFromUrl && !isModelAvailable(selectedModel);
+	const effectiveModel = needsReconcile ? firstAvailableModel : selectedModel;
+
+	const replaceModelParam = useCallback(
 		(nextModel: ChatModel) => {
-			setSelectedModel(nextModel);
-
 			const nextParams = new URLSearchParams(params.toString());
 			nextParams.set(MODEL_QUERY_KEY, nextModel);
 
@@ -49,20 +57,23 @@ export const useChatModelSync = ({ model }: UseChatModelSyncProps) => {
 		[params, pathname, router],
 	);
 
-	useEffect(() => {
-		const modelFromUrl = getModelFromParams(params, model);
-		setSelectedModel((prev) => (prev === modelFromUrl ? prev : modelFromUrl));
-	}, [params, model]);
+	const handleModelChange = useCallback(
+		(nextModel: ChatModel) => {
+			setSelectedModel(nextModel);
+			replaceModelParam(nextModel);
+		},
+		[replaceModelParam],
+	);
 
 	useEffect(() => {
-		if (!isLoaded) return;
-		if (!isModelAvailable(selectedModel)) {
-			setSelectedModel(firstAvailableModel);
+		if (!needsReconcile) return;
+		if (params.get(MODEL_QUERY_KEY) !== firstAvailableModel) {
+			replaceModelParam(firstAvailableModel);
 		}
-	}, [isLoaded, selectedModel, isModelAvailable, firstAvailableModel]);
+	}, [needsReconcile, firstAvailableModel, params, replaceModelParam]);
 
 	return {
-		selectedModel,
+		selectedModel: effectiveModel,
 		handleModelChange,
 	};
 };

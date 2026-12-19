@@ -1,6 +1,7 @@
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
 import type {
 	ChatRequest,
+	ChatSource,
 	StreamResult,
 	StreamTokenChunk,
 } from '@/src/features/chat/types/chatTypes';
@@ -81,11 +82,15 @@ function buildSseFrameError(rawError: unknown): Error {
 
 /**
  * Streams an SSE chat completion response, invoking `onChunk` for incremental
- * answer tokens and reasoning deltas until completion or cancellation.
+ * answer tokens, reasoning deltas, and retrieved source citations until completion or cancellation.
  */
 export async function streamChatResponse(
 	payload: ChatRequest,
-	onChunk?: (chunk: { token?: string; reasoning?: string }) => void,
+	onChunk?: (chunk: {
+		token?: string;
+		reasoning?: string;
+		sources?: ChatSource[];
+	}) => void,
 	signal?: AbortSignal,
 ): Promise<StreamResult> {
 	const response = await fetch(
@@ -119,6 +124,7 @@ export async function streamChatResponse(
 
 	let fullContent = '';
 	let fullReasoning = '';
+	let fullSources: ChatSource[] | undefined;
 
 	try {
 		while (true) {
@@ -141,7 +147,12 @@ export async function streamChatResponse(
 					const data = trimmed.slice(5).trim();
 
 					if (data === '[DONE]') {
-						return { fullContent, fullReasoning, aborted: false };
+						return {
+							fullContent,
+							fullReasoning,
+							sources: fullSources,
+							aborted: false,
+						};
 					}
 
 					let parsed: StreamTokenChunk;
@@ -155,6 +166,10 @@ export async function streamChatResponse(
 
 					if (parsed.error) {
 						throw buildSseFrameError(parsed.error);
+					}
+					if (Array.isArray(parsed.sources) && parsed.sources.length > 0) {
+						fullSources = parsed.sources;
+						onChunk?.({ sources: parsed.sources });
 					}
 					if (parsed.token) {
 						fullContent += parsed.token;
@@ -172,12 +187,22 @@ export async function streamChatResponse(
 			signal?.aborted ||
 			(error instanceof DOMException && error.name === 'AbortError')
 		) {
-			return { fullContent, fullReasoning, aborted: true };
+			return {
+				fullContent,
+				fullReasoning,
+				sources: fullSources,
+				aborted: true,
+			};
 		}
 		throw error;
 	} finally {
 		reader.releaseLock();
 	}
 
-	return { fullContent, fullReasoning, aborted: signal?.aborted ?? false };
+	return {
+		fullContent,
+		fullReasoning,
+		sources: fullSources,
+		aborted: signal?.aborted ?? false,
+	};
 }

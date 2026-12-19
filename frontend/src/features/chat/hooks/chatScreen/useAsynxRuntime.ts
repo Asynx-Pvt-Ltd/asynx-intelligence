@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useExternalStoreRuntime } from '@assistant-ui/react';
 import type {
 	AppendMessage,
@@ -48,12 +48,15 @@ export function useAsynxRuntime({
 		selectedModel,
 		files,
 	});
-	latestContextRef.current = {
-		sendMessage,
-		stopStreaming,
-		selectedModel,
-		files,
-	};
+
+	useEffect(() => {
+		latestContextRef.current = {
+			sendMessage,
+			stopStreaming,
+			selectedModel,
+			files,
+		};
+	}, [sendMessage, stopStreaming, selectedModel, files]);
 
 	const adapter = useMemo<ExternalStoreAdapter<Message>>(
 		() => ({

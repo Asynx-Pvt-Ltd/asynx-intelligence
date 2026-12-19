@@ -1,3 +1,4 @@
+import { useAuth } from '@clerk/nextjs';
 import { useCallback } from 'react';
 import {
 	editThreadMessage,
@@ -11,6 +12,7 @@ import {
 	EMPTY_THREAD_MESSAGES,
 	useChatThreadStore,
 } from '@/src/stores/chat/chatThreadStore';
+import { resolveOrgChatModel } from '@/src/stores/org/orgAiConfigStore';
 
 interface UseChatMessagesProps {
 	chatId: string;
@@ -21,6 +23,7 @@ interface UseChatMessagesProps {
  * `useChatThreadStore` and binds stream lifecycle, edit, and retry actions.
  */
 export const useChatMessages = ({ chatId }: UseChatMessagesProps) => {
+	const { orgId } = useAuth();
 	const messages = useChatThreadStore(
 		(state) => state.threads[chatId]?.messages ?? EMPTY_THREAD_MESSAGES,
 	);
@@ -43,9 +46,15 @@ export const useChatMessages = ({ chatId }: UseChatMessagesProps) => {
 
 	const sendMessage = useCallback(
 		async ({ prompt, files, model }: ChatSubmitPayload) => {
-			await startThreadStream({ chatId, prompt, files, model });
+			const effectiveModel = await resolveOrgChatModel(orgId, model);
+			await startThreadStream({
+				chatId,
+				prompt,
+				files,
+				model: effectiveModel,
+			});
 		},
-		[chatId],
+		[chatId, orgId],
 	);
 
 	const stopStreaming = useCallback(() => {
@@ -54,16 +63,23 @@ export const useChatMessages = ({ chatId }: UseChatMessagesProps) => {
 
 	const editMessage = useCallback(
 		async (messageId: string, content: string, model: ChatModel) => {
-			await editThreadMessage({ chatId, messageId, content, model });
+			const effectiveModel = await resolveOrgChatModel(orgId, model);
+			await editThreadMessage({
+				chatId,
+				messageId,
+				content,
+				model: effectiveModel,
+			});
 		},
-		[chatId],
+		[chatId, orgId],
 	);
 
 	const retryMessage = useCallback(
 		async (model: ChatModel, targetAssistantId?: string) => {
-			await retryThreadMessage(chatId, model, targetAssistantId);
+			const effectiveModel = await resolveOrgChatModel(orgId, model);
+			await retryThreadMessage(chatId, effectiveModel, targetAssistantId);
 		},
-		[chatId],
+		[chatId, orgId],
 	);
 
 	return {

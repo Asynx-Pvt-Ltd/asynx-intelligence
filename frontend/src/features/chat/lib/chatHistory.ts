@@ -1,5 +1,8 @@
 import { API_ENDPOINTS } from '@/src/constants/api.constants';
-import type { Message } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatSource,
+	Message,
+} from '@/src/features/chat/types/chatTypes';
 import type { AttachedFile } from '@/src/features/documents/types/documentTypes';
 import { toApiError } from '@/src/lib/apiError';
 import type { Conversation, HistoryMessage } from '../types/chatHistory';
@@ -110,6 +113,7 @@ export async function addConversationMessage(
 		role: 'user' | 'assistant' | 'system';
 		content: string;
 		attached_files?: AttachedFile[];
+		sources?: ChatSource[];
 		model_name?: string;
 		reasoning_content?: string;
 		usage?: {
@@ -238,13 +242,19 @@ export async function deleteAttachedFileFromMessage({
 
 /** Maps backend `HistoryMessage` records into UI-ready `Message` objects. */
 export function mapHistoryToUiMessages(messages: HistoryMessage[]): Message[] {
-	return messages.map((message) => ({
-		id: message.id,
-		role: message.role,
-		content: message.content,
-		attached_files: message.attached_files,
-		reasoning_content: message.reasoning_content ?? undefined,
-		model_name: message.model_name ?? undefined,
-		usage: message.usage ?? undefined,
-	}));
+	return messages.map((message) => {
+		const withSources = message as HistoryMessage & { sources?: ChatSource[] };
+		return {
+			id: message.id,
+			role: message.role,
+			content: message.content,
+			attached_files: message.attached_files,
+			sources: Array.isArray(withSources.sources)
+				? withSources.sources
+				: undefined,
+			reasoning_content: message.reasoning_content ?? undefined,
+			model_name: message.model_name ?? undefined,
+			usage: message.usage ?? undefined,
+		};
+	});
 }

@@ -1,17 +1,28 @@
 'use client';
 
-import { Check, Copy, RotateCcw } from 'lucide-react';
+import {
+	Check,
+	Copy,
+	Download,
+	FileText,
+	RotateCcw,
+	ShieldCheck,
+} from 'lucide-react';
+import { useMemo, type MouseEvent } from 'react';
 import MarkdownRenderer from '@/src/components/chat/MarkdownRenderer';
 import ReasoningTrace from '@/src/components/chat/ReasoningTrace';
 import ThinkingIndicator from '@/src/components/chat/ThinkingIndicator';
 import Logo from '@/src/components/ui/logo';
-import QuotaBanner, { isQuotaErrorCode } from './QuotaBanner';
 import { getChatModelMeta } from '@/src/constants/chat/chatModels.constants';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
-import type { MessageUsage } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatSource,
+	MessageUsage,
+} from '@/src/features/chat/types/chatTypes';
 import { useCopyToClipboard } from '@/src/hooks/useCopyToClipboard';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { cn } from '@/src/lib/utils';
+import QuotaBanner, { isQuotaErrorCode } from './QuotaBanner';
 
 interface AssistantMessageProps {
 	content: string;
@@ -20,6 +31,8 @@ interface AssistantMessageProps {
 	modelName?: string;
 	activeModel?: ChatModel;
 	usage?: MessageUsage;
+	sources?: ChatSource[];
+	onSelectSource?: (source: ChatSource) => void;
 	error?: string;
 	errorCode?: string;
 	isStreaming?: boolean;
@@ -30,6 +43,77 @@ interface AssistantMessageProps {
 
 const FALLBACK_ERROR_DETAIL =
 	'The model provider did not return a complete response. Check your connection or switch models and try again.';
+
+function linkifySourceCitations(
+	content: string,
+	sources?: ChatSource[],
+): string {
+	if (!sources || sources.length === 0 || !content) return content;
+	const validIndices = new Set(sources.map((s) => s.index));
+
+	const codeSegments = content.split(/(```[\s\S]*?```|`[^`]*`)/g);
+	return codeSegments
+		.map((segment, idx) => {
+			if (idx % 2 === 1) return segment;
+			return segment.replace(/\[(\d+)\](?!\(|:)/g, (match, numStr: string) => {
+				const num = Number(numStr);
+				if (!validIndices.has(num)) return match;
+				return `[[${num}]](#source-${num})`;
+			});
+		})
+		.join('');
+}
+
+function downloadBriefMarkdown({
+	content,
+	sources,
+	modelLabel,
+}: {
+	content: string;
+	sources?: ChatSource[];
+	modelLabel: string | null;
+}) {
+	const dateIso = new Date().toISOString().slice(0, 10);
+	const lines: string[] = [
+		'# Keystone Intelligence Brief',
+		'',
+		`- **Generated:** ${new Date().toLocaleString()}`,
+		...(modelLabel ? [`- **Model:** ${modelLabel}`] : []),
+		'',
+		'---',
+		'',
+		content.trim(),
+	];
+
+	if (sources && sources.length > 0) {
+		lines.push('', '---', '', '## Verified Sources', '');
+		for (const src of sources) {
+			const metaParts = [
+				typeof src.page_number === 'number' ? `Page ${src.page_number}` : null,
+				src.department_name || null,
+				src.section_heading ? `Section: ${src.section_heading}` : null,
+			].filter(Boolean);
+			lines.push(
+				`### [${src.index}] ${src.file_name}${metaParts.length ? ` (${metaParts.join(' · ')})` : ''}`,
+				'',
+				`> ${src.excerpt.replace(/\r?\n/g, '\n> ')}`,
+				'',
+			);
+		}
+	}
+
+	const blob = new Blob([lines.join('\n')], {
+		type: 'text/markdown;charset=utf-8',
+	});
+	const url = URL.createObjectURL(blob);
+	const anchor = document.createElement('a');
+	anchor.href = url;
+	anchor.download = `keystone-brief-${dateIso}.md`;
+	document.body.appendChild(anchor);
+	anchor.click();
+	document.body.removeChild(anchor);
+	URL.revokeObjectURL(url);
+}
 
 function CopyButton({ text }: { text: string }) {
 	const { copied, copy } = useCopyToClipboard(1500);
@@ -67,6 +151,8 @@ export default function AssistantMessage({
 	modelName,
 	activeModel,
 	usage,
+	sources,
+	onSelectSource,
 	error,
 	errorCode,
 	isStreaming = false,
@@ -95,6 +181,26 @@ export default function AssistantMessage({
 	const errorDetail = error?.trim() || FALLBACK_ERROR_DETAIL;
 	const isQuotaError = isQuotaErrorCode(errorCode);
 	const hasProvenance = Boolean(modelLabel || usage?.total_tokens);
+	const hasSources = Boolean(sources && sources.length > 0);
+
+	const renderedContent = useMemo(
+		() => linkifySourceCitations(content, sources),
+		[content, sources],
+	);
+
+	const handleMarkdownClick = (event: MouseEvent<HTMLDivElement>) => {
+		if (!sources || sources.length === 0 || !onSelectSource) return;
+		const anchor = (event.target as HTMLElement | null)?.closest('a');
+		if (!anchor) return;
+		const href = anchor.getAttribute('href');
+		if (!href?.startsWith('#source-')) return;
+		event.preventDefault();
+		const targetIndex = Number(href.slice('#source-'.length));
+		const matched = sources.find((s) => s.index === targetIndex);
+		if (matched) {
+			onSelectSource(matched);
+		}
+	};
 
 	return (
 		<div className="flex gap-3.5 py-5 group/msg animate-fade-up">
@@ -114,9 +220,60 @@ export default function AssistantMessage({
 				)}
 
 				{showContent ? (
-					<MarkdownRenderer content={content} isStreaming={isStreaming} />
+					<div onClick={handleMarkdownClick}>
+						<MarkdownRenderer
+							content={renderedContent}
+							isStreaming={isStreaming}
+						/>
+					</div>
 				) : (
 					isStreaming && !hasReasoning && <ThinkingIndicator />
+				)}
+
+				{/* Grounded citation pills */}
+				{!isStreaming && hasSources && sources && (
+					<div className="pt-1 space-y-2">
+						<div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground/85">
+							<ShieldCheck className="h-3.5 w-3.5 text-primary shrink-0" />
+							<span>
+								{sources.length} source{sources.length === 1 ? '' : 's'} ·
+								Page-verified
+							</span>
+						</div>
+
+						<div className="flex flex-wrap gap-1.5">
+							{sources.map((src) => (
+								<button
+									key={`${src.document_id}-${src.index}`}
+									type="button"
+									onClick={() => onSelectSource?.(src)}
+									title={
+										src.section_heading
+											? `${src.file_name} — ${src.section_heading}`
+											: src.file_name
+									}
+									className={cn(
+										'inline-flex items-center gap-1.5 rounded-lg border border-border/70 bg-card/80 px-2.5 py-1',
+										'text-[11.5px] font-medium text-foreground/90 cursor-pointer',
+										'hover:border-primary/45 hover:bg-primary-subtle/50 hover:text-primary transition-colors',
+									)}
+								>
+									<span className="font-mono text-[10.5px] font-semibold text-primary">
+										{src.index}
+									</span>
+									<FileText className="h-3 w-3 text-muted-foreground shrink-0" />
+									<span className="max-w-[180px] truncate">
+										{src.file_name}
+									</span>
+									{typeof src.page_number === 'number' && (
+										<span className="text-muted-foreground/80 tabular-nums">
+											· p.{src.page_number}
+										</span>
+									)}
+								</button>
+							))}
+						</div>
+					</div>
 				)}
 
 				{showError &&
@@ -174,6 +331,24 @@ export default function AssistantMessage({
 						)}
 					>
 						{showContent && <CopyButton text={content} />}
+
+						{showContent && (
+							<button
+								type="button"
+								onClick={() =>
+									downloadBriefMarkdown({ content, sources, modelLabel })
+								}
+								aria-label="Export brief as Markdown"
+								className={cn(
+									'inline-flex h-7 items-center gap-1.5 rounded-md px-2 cursor-pointer',
+									'text-[11.5px] text-muted-foreground transition-colors duration-150',
+									'hover:bg-muted hover:text-foreground',
+								)}
+							>
+								<Download className="h-3.5 w-3.5" />
+								<span>Export Brief</span>
+							</button>
+						)}
 
 						{onRetry && (
 							<button

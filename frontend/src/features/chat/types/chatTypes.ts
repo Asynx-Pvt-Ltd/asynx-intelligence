@@ -12,12 +12,29 @@ export interface MessageUsage {
 	total_tokens?: number | null;
 }
 
+export interface ChatSource {
+	index: number;
+	document_id: string;
+	file_name: string;
+	page_number?: number | null;
+	department_name?: string | null;
+	section_heading?: string | null;
+	excerpt: string;
+}
+
+export interface ChatContextScope {
+	departmentIds: string[];
+	documentIds: string[];
+	strictGrounding: boolean;
+}
+
 export interface Message {
 	id: string;
 	clientKey?: string;
 	role: MessageRole;
 	content: string;
 	attached_files?: AttachedFile[];
+	sources?: ChatSource[];
 	reasoning_content?: string;
 	reasoning_duration_ms?: number;
 	model_name?: string;
@@ -33,6 +50,9 @@ export interface ChatRequest {
 	vector_index?: string | null;
 	k?: number;
 	kwargs?: Record<string, unknown>;
+	department_ids?: string[];
+	document_ids?: string[];
+	strict_grounding?: boolean;
 }
 
 export interface ChatResponse {
@@ -40,6 +60,7 @@ export interface ChatResponse {
 	model_name: string;
 	usage?: MessageUsage | null;
 	reasoning_content?: string | null;
+	sources?: ChatSource[];
 }
 
 export interface ChatSubmitPayload {
@@ -58,11 +79,13 @@ export interface StreamErrorPayload {
 export interface StreamTokenChunk {
 	token?: string;
 	reasoning?: string;
+	sources?: ChatSource[];
 	error?: string | StreamErrorPayload;
 }
 
 export interface StreamResult {
 	fullContent: string;
 	fullReasoning: string;
+	sources?: ChatSource[];
 	aborted?: boolean;
 }

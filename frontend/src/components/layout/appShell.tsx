@@ -3,9 +3,10 @@
 import { useAuth, useSession } from '@clerk/nextjs';
 import { Loader2 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import OrganizationGate from '@/src/components/auth/OrganizationGate';
 import KeyboardShortcutsDialog from '@/src/components/chat/KeyboardShortcutsDialog';
+import { WorkspaceTutorialGuide } from '@/src/components/tutorial/WorkspaceTutorialGuide';
 import Logo from '@/src/components/ui/logo';
 import ChatNavbar from '@/src/features/chat/components/chatArea/chatNavbar';
 import { abortAllThreadStreams } from '@/src/features/chat/lib/threadStreamManager';
@@ -15,6 +16,7 @@ import { isMacPlatform } from '@/src/lib/utils';
 import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
 import { useOrgAiConfigStore } from '@/src/stores/org/orgAiConfigStore';
+import { useWorkspaceTutorialStore } from '@/src/stores/tutorial/workspaceTutorialStore';
 
 function resetTenantSessionState() {
 	abortAllThreadStreams();
@@ -25,7 +27,12 @@ function resetTenantSessionState() {
 }
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
-	const [settingsOpen, setSettingsOpen] = useState(false);
+	const shortcutsOpen = useWorkspaceTutorialStore((s) => s.shortcutsOpen);
+	const setShortcutsOpen = useWorkspaceTutorialStore((s) => s.setShortcutsOpen);
+	const toggleShortcuts = useWorkspaceTutorialStore((s) => s.toggleShortcuts);
+	const maybeAutoStartForUser = useWorkspaceTutorialStore(
+		(s) => s.maybeAutoStartForUser,
+	);
 	const router = useRouter();
 	const pathname = usePathname();
 	const { isLoaded, isSignedIn, userId, orgId } = useAuth();
@@ -80,12 +87,28 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 			const modKey = isMacPlatform() ? e.metaKey : e.ctrlKey;
 			if (modKey && e.key === '/') {
 				e.preventDefault();
-				setSettingsOpen((prev) => !prev);
+				toggleShortcuts();
 			}
 		};
 		window.addEventListener('keydown', handler);
 		return () => window.removeEventListener('keydown', handler);
-	}, []);
+	}, [toggleShortcuts]);
+
+	useEffect(() => {
+		if (!effectiveLoaded || !effectiveSignedIn || !effectiveUserId || !orgId) {
+			return;
+		}
+		const timer = setTimeout(() => {
+			maybeAutoStartForUser(effectiveUserId);
+		}, 650);
+		return () => clearTimeout(timer);
+	}, [
+		effectiveLoaded,
+		effectiveSignedIn,
+		effectiveUserId,
+		orgId,
+		maybeAutoStartForUser,
+	]);
 
 	if (!effectiveLoaded) {
 		return (
@@ -117,7 +140,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 			<Sidebar
 				className="shrink-0 z-20"
 				onNewChat={() => router.push('/workspace')}
-				onOpenSettings={() => setSettingsOpen(true)}
 			/>
 
 			{/* Main content panel */}
@@ -135,9 +157,12 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
 			{/* Keyboard shortcuts dialog */}
 			<KeyboardShortcutsDialog
-				open={settingsOpen}
-				onOpenChange={setSettingsOpen}
+				open={shortcutsOpen}
+				onOpenChange={setShortcutsOpen}
 			/>
+
+			{/* First-time & replayable workspace guide */}
+			<WorkspaceTutorialGuide />
 		</div>
 	);
 }

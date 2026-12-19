@@ -11,6 +11,7 @@ import {
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
 import type {
 	ChatRequest,
+	ChatSource,
 	Message,
 } from '@/src/features/chat/types/chatTypes';
 import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
@@ -28,7 +29,7 @@ export interface ExecuteThreadStreamParams {
 
 /**
  * Executes a single SSE thread stream with RAF-batched store updates,
- * cancellation handling, and post-stream persistence.
+ * scoped RAG context parameters, cancellation handling, and post-stream persistence.
  */
 export async function executeThreadStream({
 	chatId,
@@ -44,6 +45,7 @@ export async function executeThreadStream({
 	let reasoningDurationMs: number | undefined;
 	let bufferedToken = '';
 	let bufferedReasoning = '';
+	let bufferedSources: ChatSource[] | undefined;
 	let flushHandle: number | ReturnType<typeof setTimeout> | null = null;
 
 	const clearScheduledFlush = () => {
@@ -61,22 +63,26 @@ export async function executeThreadStream({
 
 	const flushChunks = () => {
 		clearScheduledFlush();
-		if (!bufferedToken && !bufferedReasoning) return;
+		if (!bufferedToken && !bufferedReasoning && !bufferedSources) return;
 		if (!isRunActive()) {
 			bufferedToken = '';
 			bufferedReasoning = '';
+			bufferedSources = undefined;
 			return;
 		}
 		const tokenToFlush = bufferedToken;
 		const reasoningToFlush = bufferedReasoning;
+		const sourcesToFlush = bufferedSources;
 		bufferedToken = '';
 		bufferedReasoning = '';
+		bufferedSources = undefined;
 
 		useChatThreadStore
 			.getState()
 			.appendStreamChunk(chatId, assistantMessageId, {
 				token: tokenToFlush || undefined,
 				reasoning: reasoningToFlush || undefined,
+				sources: sourcesToFlush,
 				reasoningDurationMs,
 				modelName: model,
 			});
@@ -95,48 +101,60 @@ export async function executeThreadStream({
 	};
 
 	try {
+		const scope = useChatThreadStore.getState().contextScopes[chatId];
 		const payload: ChatRequest = {
 			messages: sanitizeMessagesForRequest(requestMessages),
 			conversation_id: chatId,
 			model_name: model,
 			k: 8,
 			kwargs: {},
+			...(scope?.departmentIds.length
+				? { department_ids: scope.departmentIds }
+				: {}),
+			...(scope?.documentIds.length
+				? { document_ids: scope.documentIds }
+				: {}),
+			...(scope?.strictGrounding ? { strict_grounding: true } : {}),
 		};
 
 		const persistPromise = persistTask
 			? enqueueThreadPersistence(chatId, persistTask)
 			: Promise.resolve();
 
-		const [{ fullContent, fullReasoning, aborted }] = await Promise.all([
-			streamChatResponse(
-				payload,
-				(chunk) => {
-					if (!isRunActive() || controller.signal.aborted) {
-						return;
-					}
-					if (!chunk.token && !chunk.reasoning) return;
+		const [{ fullContent, fullReasoning, sources, aborted }] =
+			await Promise.all([
+				streamChatResponse(
+					payload,
+					(chunk) => {
+						if (!isRunActive() || controller.signal.aborted) {
+							return;
+						}
+						if (!chunk.token && !chunk.reasoning && !chunk.sources) return;
 
-					if (chunk.reasoning && reasoningStartMs === null) {
-						reasoningStartMs = performance.now();
-					}
-					if (
-						chunk.token &&
-						reasoningStartMs !== null &&
-						reasoningDurationMs === undefined
-					) {
-						reasoningDurationMs = Math.round(
-							performance.now() - reasoningStartMs,
-						);
-					}
+						if (chunk.reasoning && reasoningStartMs === null) {
+							reasoningStartMs = performance.now();
+						}
+						if (
+							chunk.token &&
+							reasoningStartMs !== null &&
+							reasoningDurationMs === undefined
+						) {
+							reasoningDurationMs = Math.round(
+								performance.now() - reasoningStartMs,
+							);
+						}
 
-					if (chunk.token) bufferedToken += chunk.token;
-					if (chunk.reasoning) bufferedReasoning += chunk.reasoning;
-					scheduleFlush();
-				},
-				controller.signal,
-			),
-			persistPromise,
-		]);
+						if (chunk.token) bufferedToken += chunk.token;
+						if (chunk.reasoning) bufferedReasoning += chunk.reasoning;
+						if (chunk.sources && chunk.sources.length > 0) {
+							bufferedSources = chunk.sources;
+						}
+						scheduleFlush();
+					},
+					controller.signal,
+				),
+				persistPromise,
+			]);
 
 		flushChunks();
 
@@ -153,6 +171,7 @@ export async function executeThreadStream({
 					fullContent,
 					fullReasoning,
 					model,
+					sources,
 				),
 			);
 			return;
@@ -176,7 +195,8 @@ export async function executeThreadStream({
 		) {
 			const thread = useChatThreadStore.getState().threads[chatId];
 			const targetMsg = thread?.messages.find(
-				(m) => m.id === assistantMessageId || m.clientKey === assistantMessageId,
+				(m) =>
+					m.id === assistantMessageId || m.clientKey === assistantMessageId,
 			);
 			if (isRunActive()) {
 				useChatThreadStore
@@ -200,6 +220,7 @@ export async function executeThreadStream({
 						targetMsg.content,
 						targetMsg.reasoning_content ?? '',
 						model,
+						targetMsg.sources,
 					),
 				);
 			}

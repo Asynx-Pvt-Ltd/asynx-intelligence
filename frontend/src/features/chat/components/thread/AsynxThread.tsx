@@ -6,8 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/src/lib/utils';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ChatModel } from '@/src/features/chat/types/chatModels';
-import type { Message } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatSource,
+	Message,
+} from '@/src/features/chat/types/chatTypes';
 import { CustodyAdvisoryBar } from '@/src/components/chat/CustodyNotice';
+import SourceEvidenceDrawer from '@/src/components/chat/SourceEvidenceDrawer';
 import { selectScopedFiles } from '@/src/features/documents/lib/documentUtils';
 import { useUploadStore } from '@/src/stores/document/uploadStore';
 import UserMessage from './UserMessage';
@@ -43,6 +47,10 @@ export default function AsynxThread({
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const isNearBottomRef = useRef(true);
 	const [showScrollBtn, setShowScrollBtn] = useState(false);
+	const [evidenceState, setEvidenceState] = useState<{
+		sources: ChatSource[];
+		activeIndex: number;
+	} | null>(null);
 	const allFiles = useUploadStore((s) => s.files);
 	const hasPendingAttachments = useMemo(
 		() => selectScopedFiles(allFiles, conversationId).length > 0,
@@ -61,9 +69,15 @@ export default function AsynxThread({
 		}
 	}
 
+	const [prevConversationId, setPrevConversationId] = useState(conversationId);
+	if (prevConversationId !== conversationId) {
+		setPrevConversationId(conversationId);
+		setShowScrollBtn(false);
+		setEvidenceState(null);
+	}
+
 	useEffect(() => {
 		isNearBottomRef.current = true;
-		setShowScrollBtn(false);
 	}, [conversationId]);
 
 	useEffect(() => {
@@ -131,6 +145,15 @@ export default function AsynxThread({
 								modelName={msg.model_name}
 								activeModel={selectedModel}
 								usage={msg.usage}
+								sources={msg.sources}
+								onSelectSource={(src) => {
+									if (msg.sources && msg.sources.length > 0) {
+										setEvidenceState({
+											sources: msg.sources,
+											activeIndex: src.index,
+										});
+									}
+								}}
 								error={msg.error}
 								errorCode={msg.errorCode}
 								isStreaming={isStreaming}
@@ -195,6 +218,18 @@ export default function AsynxThread({
 					/>
 				</div>
 			</div>
+
+			<SourceEvidenceDrawer
+				open={evidenceState !== null}
+				onClose={() => setEvidenceState(null)}
+				sources={evidenceState?.sources ?? []}
+				activeIndex={evidenceState?.activeIndex ?? null}
+				onSelectIndex={(idx) =>
+					setEvidenceState((prev) =>
+						prev ? { ...prev, activeIndex: idx } : null,
+					)
+				}
+			/>
 		</div>
 	);
 }

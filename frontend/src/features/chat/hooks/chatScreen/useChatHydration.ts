@@ -39,31 +39,34 @@ export const useChatHydration = ({ chatId }: UseChatHydrationProps) => {
 		setRetryCount((prev) => prev + 1);
 	}, []);
 
-	useEffect(() => {
+	const [prevScope, setPrevScope] = useState(`${chatId}:${orgId ?? ''}`);
+	const scopeKey = `${chatId}:${orgId ?? ''}`;
+	if (prevScope !== scopeKey) {
+		setPrevScope(scopeKey);
 		setLoadError(null);
-	}, [chatId, orgId]);
+	}
 
 	useEffect(() => {
 		if (!isLoaded || !isSignedIn || !orgId) {
 			return;
 		}
 
-		const snapshot = useChatThreadStore.getState().threads[chatId];
-		if (
-			snapshot?.hasHydrated ||
-			snapshot?.status === 'streaming' ||
-			(snapshot?.messages.length ?? 0) > 0
-		) {
-			setIsFetching(false);
-			setLoadError(null);
-			return;
-		}
-
 		let cancelled = false;
-		setIsFetching(true);
-		setLoadError(null);
 
 		const hydrate = async () => {
+			const snapshot = useChatThreadStore.getState().threads[chatId];
+			if (
+				snapshot?.hasHydrated ||
+				snapshot?.status === 'streaming' ||
+				(snapshot?.messages.length ?? 0) > 0
+			) {
+				setIsFetching(false);
+				setLoadError(null);
+				return;
+			}
+
+			setIsFetching(true);
+			setLoadError(null);
 			try {
 				const convo = await getConversation(chatId);
 				if (!cancelled) {

@@ -5,6 +5,7 @@ import { useChatStore } from '@/src/stores/chat/chatStore';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
 import { useChatThreadStore } from '@/src/stores/chat/chatThreadStore';
 import { CustodyPill } from '@/src/components/chat/CustodyNotice';
+import { HelpMenuButton } from '@/src/components/tutorial/HelpMenuButton';
 import { useAuth } from '@clerk/nextjs';
 import { motion } from 'framer-motion';
 import { Check, FileText, Loader2, PanelLeft, Pencil, X } from 'lucide-react';
@@ -52,19 +53,24 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 		};
 	}, []);
 
-	useEffect(() => {
-		let mounted = true;
+	const [prevChatKey, setPrevChatKey] = useState(`${chatId}:${isLoaded}:${isSignedIn}:${orgId ?? ''}`);
+	const chatKey = `${chatId}:${isLoaded}:${isSignedIn}:${orgId ?? ''}`;
+	if (prevChatKey !== chatKey) {
+		setPrevChatKey(chatKey);
 		setIsEditingTitle(false);
 		setEditedTitle('');
 		setConversation(null);
-
 		if (!isLoaded || !isSignedIn || !orgId || !chatId) {
 			setIsLoading(!isLoaded);
-			return () => {
-				mounted = false;
-			};
+		}
+	}
+
+	useEffect(() => {
+		if (!isLoaded || !isSignedIn || !orgId || !chatId) {
+			return;
 		}
 
+		let mounted = true;
 		const fetchConversation = async () => {
 			setIsLoading(true);
 			try {
@@ -237,7 +243,11 @@ export default function ChatNavbar({ chatId, className }: ChatNavbarProps) {
 					</span>
 				)}
 
-				<CustodyPill modelId={activeModelId} className="hidden sm:inline-flex" />
+				<div data-tour="tour-model-selector">
+					<CustodyPill modelId={activeModelId} className="hidden sm:inline-flex" />
+				</div>
+
+				<HelpMenuButton showTourAnchor align="end" className="h-7 w-7" />
 
 				<ConversationActionsMenu
 					conversationId={chatId}

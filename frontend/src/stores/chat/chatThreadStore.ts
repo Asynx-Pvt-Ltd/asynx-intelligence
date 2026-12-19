@@ -1,5 +1,8 @@
 import { create } from 'zustand';
-import type { Message } from '@/src/features/chat/types/chatTypes';
+import type {
+	ChatContextScope,
+	Message,
+} from '@/src/features/chat/types/chatTypes';
 import type {
 	ChatThreadEntry,
 	ChatThreadStoreState,
@@ -7,6 +10,12 @@ import type {
 } from '@/src/stores/chat/types';
 
 export const EMPTY_THREAD_MESSAGES: Message[] = [];
+
+export const DEFAULT_CHAT_CONTEXT_SCOPE: ChatContextScope = {
+	departmentIds: [],
+	documentIds: [],
+	strictGrounding: false,
+};
 
 function createDefaultThread(): ChatThreadEntry {
 	return {
@@ -28,15 +37,53 @@ function hasAssistantContent(msg: Message): boolean {
 }
 
 /**
- * Global Zustand store holding per-thread messages, streaming status, error state,
+ * Global Zustand store holding per-thread messages, streaming status, context scope,
  * and hydration metadata keyed by `chatId` so streams persist across route and tab switches.
  */
 export const useChatThreadStore = create<ChatThreadStoreState>((set) => ({
 	threads: {},
+	contextScopes: {},
 	activeChatId: null,
 
 	setActiveChatId: (chatId) =>
-		set((state) => (state.activeChatId === chatId ? state : { activeChatId: chatId })),
+		set((state) =>
+			state.activeChatId === chatId ? state : { activeChatId: chatId },
+		),
+
+	setContextScope: (scopeKey, updater) =>
+		set((state) => {
+			const current =
+				state.contextScopes[scopeKey] ?? DEFAULT_CHAT_CONTEXT_SCOPE;
+			const next =
+				typeof updater === 'function'
+					? updater(current)
+					: { ...current, ...updater };
+			return {
+				contextScopes: {
+					...state.contextScopes,
+					[scopeKey]: next,
+				},
+			};
+		}),
+
+	moveContextScope: (fromKey, toKey) =>
+		set((state) => {
+			if (fromKey === toKey) return state;
+			const source = state.contextScopes[fromKey];
+			if (!source) return state;
+			const nextScopes = { ...state.contextScopes };
+			nextScopes[toKey] = source;
+			delete nextScopes[fromKey];
+			return { contextScopes: nextScopes };
+		}),
+
+	clearContextScope: (scopeKey) =>
+		set((state) => {
+			if (!(scopeKey in state.contextScopes)) return state;
+			const nextScopes = { ...state.contextScopes };
+			delete nextScopes[scopeKey];
+			return { contextScopes: nextScopes };
+		}),
 
 	hydrateThread: (chatId, messages, vectorIndex) =>
 		set((state) => {
@@ -229,6 +276,10 @@ export const useChatThreadStore = create<ChatThreadStoreState>((set) => ({
 				content: target.content + (chunk.token ?? ''),
 				reasoning_content:
 					(target.reasoning_content ?? '') + (chunk.reasoning ?? ''),
+				sources:
+					chunk.sources && chunk.sources.length > 0
+						? chunk.sources
+						: target.sources,
 				reasoning_duration_ms:
 					chunk.reasoningDurationMs ?? target.reasoning_duration_ms,
 				model_name: chunk.modelName,
@@ -320,15 +371,20 @@ export const useChatThreadStore = create<ChatThreadStoreState>((set) => ({
 
 	clearThread: (chatId) =>
 		set((state) => {
-			if (!(chatId in state.threads)) return state;
+			const hasThread = chatId in state.threads;
+			const hasScope = chatId in state.contextScopes;
+			if (!hasThread && !hasScope) return state;
 			const nextThreads = { ...state.threads };
+			const nextScopes = { ...state.contextScopes };
 			delete nextThreads[chatId];
-			return { threads: nextThreads };
+			delete nextScopes[chatId];
+			return { threads: nextThreads, contextScopes: nextScopes };
 		}),
 
 	resetAllThreads: () =>
 		set({
 			threads: {},
+			contextScopes: {},
 			activeChatId: null,
 		}),
 }));

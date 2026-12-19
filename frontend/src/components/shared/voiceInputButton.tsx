@@ -24,7 +24,13 @@ export function VoiceInputButton({
 	showLabel = true,
 }: VoiceInputButtonProps) {
 	const [isRecording, setIsRecording] = useState(false);
-	const [isSupported, setIsSupported] = useState(true);
+	const [isSupported] = useState(() => {
+		if (typeof window === 'undefined') return true;
+		const speechWindow = window as WindowWithSpeechRecognition;
+		return Boolean(
+			speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition,
+		);
+	});
 	const recognitionRef = useRef<SpeechRecognition | null>(null);
 	const onTranscriptRef = useRef(onTranscript);
 
@@ -40,10 +46,6 @@ export function VoiceInputButton({
 			speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
 
 		if (!SpeechRecognitionCtor) {
-			console.warn(
-				'Web Speech API: SpeechRecognition not supported in this browser',
-			);
-			setIsSupported(false);
 			recognitionRef.current = null;
 			return;
 		}

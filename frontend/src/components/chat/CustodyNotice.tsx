@@ -119,7 +119,7 @@ export function CustodyAdvisoryBar({
 		);
 	}
 
-	if (compact) return null;
+	if (compact || tier === 'locked') return null;
 
 	const isPrivate = tier === 'private';
 	const activeCustomEndpoint = isPrivate

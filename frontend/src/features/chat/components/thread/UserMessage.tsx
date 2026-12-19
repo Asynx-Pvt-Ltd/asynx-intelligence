@@ -31,12 +31,6 @@ export default function UserMessage({
 	const showEditAction = canEdit && Boolean(onEdit);
 
 	useEffect(() => {
-		if (!isEditing) {
-			setDraft(content);
-		}
-	}, [content, isEditing]);
-
-	useEffect(() => {
 		if (!isEditing) return;
 		const el = textareaRef.current;
 		if (!el) return;

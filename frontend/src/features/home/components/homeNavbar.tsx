@@ -1,6 +1,7 @@
 'use client';
 
 import ModelSelector from '@/src/components/chat/ModelSelector';
+import { HelpMenuButton } from '@/src/components/tutorial/HelpMenuButton';
 import { useDefaultModelPreference } from '@/src/hooks/useDefaultModelPreference';
 import { cn } from '@/src/lib/utils';
 import { useChatSidebarStore } from '@/src/stores/chat/chatSidebarStore';
@@ -33,16 +34,21 @@ const HomeNavbar = ({ className }: HomeNavbarProps) => {
 					<PanelLeft className="h-4 w-4" />
 				</button>
 
-				<ModelSelector
-					value={defaultModel}
-					onChange={saveDefaultModel}
-					align="start"
-				/>
+				<div data-tour="tour-model-selector">
+					<ModelSelector
+						value={defaultModel}
+						onChange={saveDefaultModel}
+						align="start"
+					/>
+				</div>
 			</div>
 
 			<div className="flex items-center gap-1.5">
+				<HelpMenuButton showTourAnchor align="end" />
+
 				<Link
 					href="/settings"
+					data-tour="tour-settings"
 					aria-label="Settings"
 					title="Settings"
 					className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted/70 hover:text-foreground transition-colors"
