@@ -3,7 +3,6 @@
 import { useOrganization } from '@clerk/nextjs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-	discoverEndpointModels,
 	getOrgAiConfig,
 	resetOrgAiConfig,
 	testOrgAiConfig,
@@ -32,37 +31,20 @@ import type {
 	OrgAiTestProviderId,
 	OrgAiTestResponse,
 } from '@/src/features/settings/types/orgAiConfig';
-import { useOrgAiConfigStore } from '@/src/stores/org/orgAiConfigStore';
+import {
+	reconcileActiveModelWithConfig,
+	useOrgAiConfigStore,
+} from '@/src/stores/org/orgAiConfigStore';
+import {
+	type EndpointModelDiscoveryState,
+	isDiscoverableEndpointUrl,
+	PRIVATE_EMBEDDING_DISCOVERY_KEY,
+	useEndpointDiscovery,
+} from './useEndpointDiscovery';
+
+export { isDiscoverableEndpointUrl, type EndpointModelDiscoveryState };
 
 type SaveFeedback = { type: 'success' | 'error'; message: string } | null;
-
-export interface EndpointModelDiscoveryState {
-	loading: boolean;
-	ok: boolean | null;
-	models: string[];
-	message: string | null;
-	latencyMs?: number;
-	queriedSignature?: string;
-}
-
-export function isDiscoverableEndpointUrl(rawUrl: string): boolean {
-	const trimmed = rawUrl.trim();
-	if (!trimmed) return false;
-	try {
-		const parsed = new URL(trimmed);
-		if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-			return false;
-		}
-		const host = parsed.hostname.toLowerCase();
-		return host === 'localhost' || host.includes('.');
-	} catch {
-		return false;
-	}
-}
-
-function getEndpointDiscoverySignature(ep: CustomEndpointFormItem): string {
-	return `${ep.baseUrl.trim()}|${ep.clearedKey ? '__cleared__' : ep.apiKey.trim()}`;
-}
 
 const SECRET_CLEAR_TO_FIELD: Record<
 	keyof ClearedSecrets,
@@ -123,25 +105,28 @@ export function useOrgAiSettingsForm() {
 	const [verifiedProviders, setVerifiedProviders] = useState<
 		Partial<Record<OrgAiTestKey, boolean>>
 	>({});
-	const [discoveryByEndpointId, setDiscoveryByEndpointId] = useState<
-		Record<string, EndpointModelDiscoveryState>
-	>({});
 
 	const setSharedOrgConfig = useOrgAiConfigStore((s) => s.setConfig);
 	const loadRequestIdRef = useRef(0);
 	const endpointsRef = useRef<CustomEndpointFormItem[]>([]);
-	endpointsRef.current = form.customEndpoints;
-	const discoveryRef = useRef<Record<string, EndpointModelDiscoveryState>>({});
-	discoveryRef.current = discoveryByEndpointId;
-	const discoverySeqRef = useRef<Record<string, number>>({});
+	useEffect(() => {
+		endpointsRef.current = form.customEndpoints;
+	}, [form.customEndpoints]);
+	const {
+		discoveryByEndpointId,
+		resetDiscovery,
+		removeEndpointDiscovery,
+		discoverCustomEndpointModels,
+		discoverEmbeddingModels,
+	} = useEndpointDiscovery(endpointsRef);
+	const embeddingDiscovery =
+		discoveryByEndpointId[PRIVATE_EMBEDDING_DISCOVERY_KEY];
 	const isAdmin = config
 		? config.is_admin
 		: membership?.role === 'org:admin';
 
 	const loadConfig = useCallback(async () => {
 		const requestId = ++loadRequestIdRef.current;
-		setLoading(true);
-		setLoadError(null);
 		try {
 			const data = await getOrgAiConfig();
 			if (loadRequestIdRef.current !== requestId) return;
@@ -162,24 +147,30 @@ export function useOrgAiSettingsForm() {
 		}
 	}, [orgId, setSharedOrgConfig]);
 
-	useEffect(() => {
+	const [prevOrgScope, setPrevOrgScope] = useState<string | null | undefined>(
+		undefined,
+	);
+	if (prevOrgScope !== orgId) {
+		setPrevOrgScope(orgId);
 		setTestResults({});
 		setVerifiedProviders({});
-		setDiscoveryByEndpointId({});
-		discoverySeqRef.current = {};
 		setSaveFeedback(null);
 		setLoadError(null);
 		setConfirmRevert(false);
 		setConfig(null);
 		setForm(EMPTY_ORG_AI_FORM);
 		setCleared(INITIAL_CLEARED_SECRETS);
+		setLoading(Boolean(orgId));
+	}
 
+	useEffect(() => {
+		resetDiscovery();
 		if (!isLoaded || !orgId) return;
 		void loadConfig();
 		return () => {
 			loadRequestIdRef.current += 1;
 		};
-	}, [isLoaded, orgId, loadConfig]);
+	}, [isLoaded, orgId, loadConfig, resetDiscovery]);
 
 	const isDirty = useMemo(
 		() => isOrgAiFormDirty(config, form, cleared),
@@ -266,16 +257,12 @@ export function useOrgAiSettingsForm() {
 			delete next[testKey];
 			return next;
 		});
-		setDiscoveryByEndpointId((prev) => {
-			const next = { ...prev };
-			delete next[endpointId];
-			return next;
-		});
+		removeEndpointDiscovery(endpointId);
 		setForm((prev) => ({
 			...prev,
 			customEndpoints: prev.customEndpoints.filter((ep) => ep.id !== endpointId),
 		}));
-	}, []);
+	}, [removeEndpointDiscovery]);
 
 	const updateCustomEndpoint = useCallback(
 		(
@@ -369,82 +356,6 @@ export function useOrgAiSettingsForm() {
 		}
 	};
 
-	const discoverCustomEndpointModels = useCallback(
-		async (endpointId: string, force = false) => {
-			const ep = endpointsRef.current.find((item) => item.id === endpointId);
-			if (!ep || !isDiscoverableEndpointUrl(ep.baseUrl)) {
-				setDiscoveryByEndpointId((prev) => {
-					if (!prev[endpointId]) return prev;
-					const next = { ...prev };
-					delete next[endpointId];
-					return next;
-				});
-				return;
-			}
-
-			const signature = getEndpointDiscoverySignature(ep);
-			const existing = discoveryRef.current[endpointId];
-			if (
-				!force &&
-				existing?.queriedSignature === signature &&
-				(existing.loading || existing.ok !== null)
-			) {
-				return;
-			}
-
-			const seq = (discoverySeqRef.current[endpointId] ?? 0) + 1;
-			discoverySeqRef.current[endpointId] = seq;
-
-			setDiscoveryByEndpointId((prev) => ({
-				...prev,
-				[endpointId]: {
-					loading: true,
-					ok: prev[endpointId]?.ok ?? null,
-					models: prev[endpointId]?.models ?? [],
-					message: null,
-					latencyMs: prev[endpointId]?.latencyMs,
-					queriedSignature: signature,
-				},
-			}));
-
-			try {
-				const res = await discoverEndpointModels({
-					endpoint_id: ep.id,
-					base_url: ep.baseUrl.trim(),
-					api_key: ep.clearedKey ? '' : ep.apiKey.trim() || null,
-				});
-				if (discoverySeqRef.current[endpointId] !== seq) return;
-				setDiscoveryByEndpointId((prev) => ({
-					...prev,
-					[endpointId]: {
-						loading: false,
-						ok: res.ok,
-						models: res.models,
-						message: res.message,
-						latencyMs: res.latency_ms,
-						queriedSignature: signature,
-					},
-				}));
-			} catch (err) {
-				if (discoverySeqRef.current[endpointId] !== seq) return;
-				setDiscoveryByEndpointId((prev) => ({
-					...prev,
-					[endpointId]: {
-						loading: false,
-						ok: false,
-						models: [],
-						message:
-							err instanceof Error
-								? err.message
-								: 'Could not query endpoint models.',
-						queriedSignature: signature,
-					},
-				}));
-			}
-		},
-		[],
-	);
-
 	const handleSave = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (
@@ -467,6 +378,7 @@ export function useOrgAiSettingsForm() {
 			);
 			setConfig(updated);
 			setSharedOrgConfig(updated, orgId);
+			reconcileActiveModelWithConfig(updated);
 			setForm(formFromOrgAiConfig(updated));
 			setCleared(INITIAL_CLEARED_SECRETS);
 			setVerifiedProviders({});
@@ -498,6 +410,7 @@ export function useOrgAiSettingsForm() {
 			const updated = await resetOrgAiConfig();
 			setConfig(updated);
 			setSharedOrgConfig(updated, orgId);
+			reconcileActiveModelWithConfig(updated);
 			setForm(formFromOrgAiConfig(updated));
 			setCleared(INITIAL_CLEARED_SECRETS);
 			setTestResults({});
@@ -549,7 +462,9 @@ export function useOrgAiSettingsForm() {
 		handleCustomEndpointSecretChange,
 		toggleClearCustomEndpointKey,
 		discoveryByEndpointId,
+		embeddingDiscovery,
 		discoverCustomEndpointModels,
+		discoverEmbeddingModels,
 		handleTest,
 		handleSave,
 		handleRevertToSandbox,

@@ -10,16 +10,21 @@ export function useSlowLoadingHint(
 	isLoading: boolean,
 	thresholdMs = 2000,
 ): boolean {
-	const [isSlow, setIsSlow] = useState(false);
+	const [timedOut, setTimedOut] = useState(false);
+	const [prevLoading, setPrevLoading] = useState(isLoading);
+
+	if (prevLoading !== isLoading) {
+		setPrevLoading(isLoading);
+		if (!isLoading) {
+			setTimedOut(false);
+		}
+	}
 
 	useEffect(() => {
-		if (!isLoading) {
-			setIsSlow(false);
-			return;
-		}
+		if (!isLoading) return;
 
 		const timer = window.setTimeout(() => {
-			setIsSlow(true);
+			setTimedOut(true);
 		}, thresholdMs);
 
 		return () => {
@@ -27,5 +32,5 @@ export function useSlowLoadingHint(
 		};
 	}, [isLoading, thresholdMs]);
 
-	return isSlow;
+	return isLoading && timedOut;
 }

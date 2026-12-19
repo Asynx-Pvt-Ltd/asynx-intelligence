@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Plus, Sparkles } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { parseOrgModelIds } from '@/src/constants/chat/chatModels.constants';
 import type {
 	ClearedSecrets,
@@ -43,7 +43,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'openai',
 		label: 'OpenAI',
-		description: 'Organization API key and approved OpenAI model IDs',
+		description: 'API key and approved models',
 		secretField: 'openaiApiKey',
 		modelField: 'openaiModel',
 		secretId: 'openai-api-key',
@@ -55,7 +55,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'anthropic',
 		label: 'Anthropic',
-		description: 'Organization API key, Claude model IDs, and optional custom base URL',
+		description: 'API key, approved models, and optional URL',
 		secretField: 'anthropicApiKey',
 		modelField: 'anthropicModel',
 		secretId: 'anthropic-api-key',
@@ -67,7 +67,7 @@ const CLOUD_PROVIDER_CATALOG: readonly CloudProviderMeta[] = [
 	{
 		id: 'xai',
 		label: 'xAI',
-		description: 'Organization API key and approved Grok model IDs',
+		description: 'API key and approved models',
 		secretField: 'xaiApiKey',
 		modelField: 'xaiModel',
 		secretId: 'xai-api-key',
@@ -174,7 +174,7 @@ function CloudProviderFieldsBody({
 						htmlFor={meta.modelId}
 						className="block text-[12px] font-medium text-foreground mb-1.5"
 					>
-						Model ID(s)
+						Approved Models
 					</label>
 					<ModelTagInput
 						id={meta.modelId}
@@ -278,15 +278,17 @@ export function CloudProvidersCard({
 			xai: isProviderConfiguredInConfig('xai', config),
 		}),
 	);
+	const [prevConfig, setPrevConfig] = useState(config);
 
-	useEffect(() => {
+	if (prevConfig !== config) {
+		setPrevConfig(config);
 		setExpanded((prev) => ({
 			openai: prev.openai || isProviderConfiguredInConfig('openai', config),
 			anthropic:
 				prev.anthropic || isProviderConfiguredInConfig('anthropic', config),
 			xai: prev.xai || isProviderConfiguredInConfig('xai', config),
 		}));
-	}, [config]);
+	}
 
 	const toggleProvider = (id: CloudProviderKey) => {
 		setExpanded((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -342,7 +344,7 @@ export function CloudProvidersCard({
 					})}
 
 					<span
-						title="Native integrations for Azure OpenAI, AWS Bedrock, and Vertex AI are coming soon. Use Custom Endpoint below today."
+						title="Azure OpenAI, AWS Bedrock, and Vertex AI coming soon."
 						className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-dashed border-border bg-muted/30 px-2.5 text-[11px] text-muted-foreground"
 					>
 						<Sparkles className="h-3 w-3 shrink-0 text-primary/70" />

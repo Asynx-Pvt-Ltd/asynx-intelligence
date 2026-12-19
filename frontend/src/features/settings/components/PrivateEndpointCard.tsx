@@ -163,19 +163,21 @@ function CustomEndpointRow({
 
 				<MaskedSecretInput
 					id={`custom-endpoint-key-${ep.id}`}
-					label="Bearer Token (optional)"
+					label="Access Token (optional)"
 					value={ep.apiKey}
 					onChange={(val) => onEndpointSecretChange(ep.id, val)}
 					maskedValue={ep.apiKeyMasked}
 					markedForClear={ep.clearedKey}
 					onToggleClear={() => onToggleClearEndpointKey(ep.id)}
-					placeholder="Optional bearer token"
+					placeholder="Optional token"
 					disabled={disabled}
 					compact
 				/>
 
 				<EndpointModelPicker
-					endpoint={ep}
+					inputId={ep.id}
+					baseUrl={ep.baseUrl}
+					selectedModels={ep.models}
 					discovery={discovery}
 					disabled={disabled}
 					onChangeModels={(models) => onUpdateEndpoint(ep.id, { models })}
@@ -228,7 +230,7 @@ export function PrivateEndpointCard({
 		<section>
 			<SectionHeader
 				title="Custom Endpoints"
-				description="Add gateways, Azure proxies, vLLM, Ollama, or MLX clusters"
+				description="Connect private or self-hosted model servers"
 				rightSlot={
 					<button
 						type="button"
@@ -251,10 +253,10 @@ export function PrivateEndpointCard({
 				<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-5 py-3.5">
 					<div className="flex flex-wrap items-center gap-2">
 						<p className="text-[13px] font-medium text-foreground">
-							OpenAI-Compatible Endpoints
+							Connected Servers
 						</p>
 						<span className="rounded border border-border bg-muted/50 px-1.5 py-0 text-[10px] font-medium text-muted-foreground">
-							Auto-discovery
+							Auto-detect
 						</span>
 						{configuredCount > 0 && (
 							<span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0 text-[10px] font-medium text-emerald-700 dark:text-emerald-400">
@@ -266,10 +268,7 @@ export function PrivateEndpointCard({
 
 				{endpoints.length === 0 ? (
 					<div className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 text-[12.5px] text-muted-foreground">
-						<span>
-							No custom endpoints configured yet. Add an OpenAI-compatible
-							endpoint to auto-discover and route models.
-						</span>
+						<span>No private servers connected.</span>
 						<button
 							type="button"
 							onClick={onAddEndpoint}

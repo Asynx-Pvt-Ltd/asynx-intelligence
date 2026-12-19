@@ -13,13 +13,12 @@ import {
 	type EndpointModelDiscoveryState,
 	isDiscoverableEndpointUrl,
 } from '@/src/features/settings/hooks/useOrgAiSettingsForm';
-import type { CustomEndpointFormItem } from '@/src/features/settings/lib/orgAiFormUtils';
 import { useSlowLoadingHint } from '@/src/hooks/useSlowLoadingHint';
 import { cn } from '@/src/lib/utils';
 import { ModelTagInput } from './ModelTagInput';
 import { settingsInputClass } from './OrgAiProviderFields';
 
-const COMMON_PRIVATE_MODEL_SUGGESTIONS: readonly string[] = [
+export const COMMON_PRIVATE_MODEL_SUGGESTIONS: readonly string[] = [
 	'mlx-community/Qwen2.5-7B-Instruct-4bit',
 	'mlx-community/Qwen3-30B-A3B-Instruct-2507-4bit',
 	'mlx-community/gemma-3-12b-it-4bit',
@@ -29,8 +28,22 @@ const COMMON_PRIVATE_MODEL_SUGGESTIONS: readonly string[] = [
 	'mistral-large-latest',
 ];
 
+export const COMMON_EMBEDDING_MODEL_SUGGESTIONS: readonly string[] = [
+	'text-embedding-3-small',
+	'nomic-embed-text',
+	'Qwen3-Embedding-0.6B-4bit-DWQ',
+	'bge-large-en-v1.5',
+	'mxbai-embed-large',
+];
+
 interface EndpointModelPickerProps {
-	endpoint: CustomEndpointFormItem;
+	inputId: string;
+	baseUrl: string;
+	selectedModels: string[];
+	selectionMode?: 'multiple' | 'single';
+	label?: string;
+	suggestions?: readonly string[];
+	manualPlaceholder?: string;
 	discovery?: EndpointModelDiscoveryState;
 	disabled: boolean;
 	onChangeModels: (next: string[]) => void;
@@ -38,7 +51,13 @@ interface EndpointModelPickerProps {
 }
 
 export function EndpointModelPicker({
-	endpoint,
+	inputId,
+	baseUrl,
+	selectedModels,
+	selectionMode = 'multiple',
+	label = 'Models',
+	suggestions = COMMON_PRIVATE_MODEL_SUGGESTIONS,
+	manualPlaceholder = 'Search or enter model name',
 	discovery,
 	disabled,
 	onChangeModels,
@@ -47,7 +66,8 @@ export function EndpointModelPicker({
 	const [searchQuery, setSearchQuery] = useState('');
 	const [showManualOverride, setShowManualOverride] = useState(false);
 
-	const canQuery = isDiscoverableEndpointUrl(endpoint.baseUrl);
+	const isSingle = selectionMode === 'single';
+	const canQuery = isDiscoverableEndpointUrl(baseUrl);
 	const isDiscovering = Boolean(discovery?.loading);
 	const isSlowQuery = useSlowLoadingHint(isDiscovering, 2000);
 	const hasDiscoveredList = Boolean(
@@ -58,9 +78,9 @@ export function EndpointModelPicker({
 	const selectableModels = useMemo(() => {
 		if (!hasDiscoveredList || !discovery) return [];
 		const seen = new Set<string>(discovery.models);
-		const extraSaved = endpoint.models.filter((m) => !seen.has(m));
+		const extraSaved = selectedModels.filter((m) => !seen.has(m));
 		return [...discovery.models, ...extraSaved];
-	}, [hasDiscoveredList, discovery, endpoint.models]);
+	}, [hasDiscoveredList, discovery, selectedModels]);
 
 	const filteredDiscovered = useMemo(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -69,26 +89,36 @@ export function EndpointModelPicker({
 	}, [selectableModels, searchQuery]);
 
 	const manualSuggestions = useMemo(() => {
-		const selectedSet = new Set(endpoint.models);
+		const selectedSet = new Set(selectedModels);
 		const q = searchQuery.trim().toLowerCase();
-		return COMMON_PRIVATE_MODEL_SUGGESTIONS.filter(
+		return suggestions.filter(
 			(id) => !selectedSet.has(id) && (!q || id.toLowerCase().includes(q)),
 		);
-	}, [endpoint.models, searchQuery]);
+	}, [selectedModels, searchQuery, suggestions]);
 
 	const toggleModel = (modelId: string) => {
 		if (disabled) return;
-		if (endpoint.models.includes(modelId)) {
-			onChangeModels(endpoint.models.filter((m) => m !== modelId));
+		if (isSingle) {
+			onChangeModels(selectedModels.includes(modelId) ? [] : [modelId]);
+			return;
+		}
+		if (selectedModels.includes(modelId)) {
+			onChangeModels(selectedModels.filter((m) => m !== modelId));
 		} else {
-			onChangeModels([...endpoint.models, modelId]);
+			onChangeModels([...selectedModels, modelId]);
 		}
 	};
 
 	const addManualModel = (modelId: string) => {
 		const cleaned = modelId.trim();
-		if (disabled || !cleaned || endpoint.models.includes(cleaned)) return;
-		onChangeModels([...endpoint.models, cleaned]);
+		if (disabled || !cleaned) return;
+		if (isSingle) {
+			onChangeModels([cleaned]);
+			setSearchQuery('');
+			return;
+		}
+		if (selectedModels.includes(cleaned)) return;
+		onChangeModels([...selectedModels, cleaned]);
 		setSearchQuery('');
 	};
 
@@ -97,14 +127,14 @@ export function EndpointModelPicker({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="flex items-center gap-2">
 					<label
-						htmlFor={`custom-endpoint-model-search-${endpoint.id}`}
+						htmlFor={`endpoint-model-search-${inputId}`}
 						className="text-[12px] font-medium text-foreground"
 					>
-						Models
+						{label}
 					</label>
-					{endpoint.models.length > 0 && (
+					{selectedModels.length > 0 && (
 						<span className="rounded-full bg-primary-subtle px-2 py-0.5 text-[10.5px] font-medium text-primary tabular-nums">
-							{endpoint.models.length} selected
+							{isSingle ? 'Selected' : `${selectedModels.length} selected`}
 						</span>
 					)}
 				</div>
@@ -123,12 +153,11 @@ export function EndpointModelPicker({
 						<RefreshCw
 							className={cn('h-3 w-3', isDiscovering && 'animate-spin')}
 						/>
-						<span>{isDiscovering ? 'Querying…' : 'Query models'}</span>
+						<span>{isDiscovering ? 'Loading…' : 'Refresh models'}</span>
 					</button>
 				)}
 			</div>
 
-			{/* Loading state on first query */}
 			{isDiscovering && !hasDiscoveredList && (
 				<div
 					role="status"
@@ -138,8 +167,8 @@ export function EndpointModelPicker({
 						<Loader2 className="h-3.5 w-3.5 animate-spin text-primary shrink-0" />
 						<span>
 							{isSlowQuery
-								? 'Waking endpoint and listing available models…'
-								: 'Querying endpoint for available models…'}
+								? 'Waking server and loading models…'
+								: 'Loading available models…'}
 						</span>
 					</div>
 					<div className="space-y-1.5">
@@ -149,18 +178,17 @@ export function EndpointModelPicker({
 				</div>
 			)}
 
-			{/* Auto-discovered selectable model list */}
 			{hasDiscoveredList && (
 				<div className="rounded-xl border border-border/70 bg-background/70 overflow-hidden">
 					<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/25 px-3 py-2">
 						<div className="relative flex-1 min-w-[160px]">
 							<Search className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70" />
 							<input
-								id={`custom-endpoint-model-search-${endpoint.id}`}
+								id={`endpoint-model-search-${inputId}`}
 								type="text"
 								value={searchQuery}
 								onChange={(e) => setSearchQuery(e.target.value)}
-								placeholder={`Filter ${selectableModels.length} available models…`}
+								placeholder={`Filter ${selectableModels.length} models…`}
 								disabled={disabled}
 								spellCheck={false}
 								className="h-7 w-full rounded-md border border-border/70 bg-background pl-8 pr-2.5 font-mono text-[12px] text-foreground placeholder:text-muted-foreground/60 outline-none focus:border-primary"
@@ -170,30 +198,30 @@ export function EndpointModelPicker({
 						<div className="flex items-center gap-2 text-[11px] text-muted-foreground">
 							{discovery?.latencyMs !== undefined && (
 								<span className="hidden sm:inline tabular-nums">
-									{discovery.models.length} live · {discovery.latencyMs}ms
+									{discovery.models.length} available
 								</span>
 							)}
-							{discovery && discovery.models.length > 1 && (
+							{!isSingle && discovery && discovery.models.length > 1 && (
 								<button
 									type="button"
 									disabled={disabled}
 									onClick={() => {
 										const allSelected = discovery.models.every((m) =>
-											endpoint.models.includes(m),
+											selectedModels.includes(m),
 										);
 										onChangeModels(
 											allSelected
-												? endpoint.models.filter(
+												? selectedModels.filter(
 														(m) => !discovery.models.includes(m),
 													)
 												: Array.from(
-														new Set([...endpoint.models, ...discovery.models]),
+														new Set([...selectedModels, ...discovery.models]),
 													),
 										);
 									}}
 									className="font-medium text-primary hover:underline cursor-pointer disabled:opacity-50"
 								>
-									{discovery.models.every((m) => endpoint.models.includes(m))
+									{discovery.models.every((m) => selectedModels.includes(m))
 										? 'Deselect all'
 										: 'Select all'}
 								</button>
@@ -204,7 +232,9 @@ export function EndpointModelPicker({
 					<div className="max-h-48 overflow-y-auto divide-y divide-border/50 scrollbar-thin">
 						{filteredDiscovered.length === 0 ? (
 							<div className="px-3.5 py-3 text-[12px] text-muted-foreground flex items-center justify-between gap-2">
-								<span>No listed model matches &ldquo;{searchQuery.trim()}&rdquo;.</span>
+								<span>
+									No match for &ldquo;{searchQuery.trim()}&rdquo;.
+								</span>
 								{searchQuery.trim() && (
 									<button
 										type="button"
@@ -219,13 +249,13 @@ export function EndpointModelPicker({
 							</div>
 						) : (
 							filteredDiscovered.map((modelId) => {
-								const checked = endpoint.models.includes(modelId);
+								const checked = selectedModels.includes(modelId);
 								const isLive = discovery?.models.includes(modelId) ?? false;
 								return (
 									<button
 										key={modelId}
 										type="button"
-										role="checkbox"
+										role={isSingle ? 'radio' : 'checkbox'}
 										aria-checked={checked}
 										disabled={disabled}
 										onClick={() => toggleModel(modelId)}
@@ -240,7 +270,8 @@ export function EndpointModelPicker({
 										<span className="flex min-w-0 items-center gap-2.5">
 											<span
 												className={cn(
-													'flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors',
+													'flex h-4 w-4 shrink-0 items-center justify-center border transition-colors',
+													isSingle ? 'rounded-full' : 'rounded',
 													checked
 														? 'border-primary bg-primary text-primary-foreground'
 														: 'border-border bg-background',
@@ -266,15 +297,14 @@ export function EndpointModelPicker({
 				</div>
 			)}
 
-			{/* Fallback: manual search + custom entry when auto-listing failed or URL incomplete */}
 			{!hasDiscoveredList && !(isDiscovering && !autoListFailed) && (
 				<div className="space-y-2.5">
 					{autoListFailed && (
 						<div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-[11.5px] text-amber-800 dark:text-amber-300">
 							<span>
 								{discovery?.message
-									? `${discovery.message} Search or add model IDs manually below.`
-									: 'Could not auto-list models. Search or add model IDs manually below.'}
+									? `${discovery.message} Search or enter a model below.`
+									: "Couldn't load models. Search or enter a model below."}
 							</span>
 							{canQuery && (
 								<button
@@ -293,7 +323,7 @@ export function EndpointModelPicker({
 						<div className="relative flex-1">
 							<Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground/70" />
 							<input
-								id={`custom-endpoint-model-search-${endpoint.id}`}
+								id={`endpoint-model-search-${inputId}`}
 								type="text"
 								value={searchQuery}
 								onChange={(e) => setSearchQuery(e.target.value)}
@@ -305,7 +335,7 @@ export function EndpointModelPicker({
 										}
 									}
 								}}
-								placeholder="Search or enter model ID (e.g. mlx-community/Qwen2.5-7B-Instruct-4bit)"
+								placeholder={manualPlaceholder}
 								disabled={disabled}
 								spellCheck={false}
 								autoComplete="off"
@@ -327,34 +357,34 @@ export function EndpointModelPicker({
 							)}
 						>
 							<Plus className="h-3.5 w-3.5" />
-							<span>Add</span>
+							<span>{isSingle ? 'Select' : 'Add'}</span>
 						</button>
 					</div>
 
-					{/* Searchable quick suggestions when auto-listing failed or not started */}
-					{manualSuggestions.length > 0 && (autoListFailed || searchQuery.trim().length > 0) && (
-						<div className="flex flex-wrap items-center gap-1.5">
-							<span className="text-[11px] text-muted-foreground mr-0.5">
-								Quick add:
-							</span>
-							{manualSuggestions.slice(0, 5).map((suggestion) => (
-								<button
-									key={suggestion}
-									type="button"
-									disabled={disabled}
-									onClick={() => addManualModel(suggestion)}
-									className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/35 px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:border-primary-border hover:text-foreground cursor-pointer transition-colors"
-								>
-									<Plus className="h-2.5 w-2.5" />
-									<span className="max-w-[220px] truncate">{suggestion}</span>
-								</button>
-							))}
-						</div>
-					)}
+					{manualSuggestions.length > 0 &&
+						(autoListFailed || searchQuery.trim().length > 0) && (
+							<div className="flex flex-wrap items-center gap-1.5">
+								<span className="text-[11px] text-muted-foreground mr-0.5">
+									Quick add:
+								</span>
+								{manualSuggestions.slice(0, 5).map((suggestion) => (
+									<button
+										key={suggestion}
+										type="button"
+										disabled={disabled}
+										onClick={() => addManualModel(suggestion)}
+										className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-muted/35 px-2 py-0.5 font-mono text-[11px] text-muted-foreground hover:border-primary-border hover:text-foreground cursor-pointer transition-colors"
+									>
+										<Plus className="h-2.5 w-2.5" />
+										<span className="max-w-[220px] truncate">{suggestion}</span>
+									</button>
+								))}
+							</div>
+						)}
 
-					{endpoint.models.length > 0 && (
+					{selectedModels.length > 0 && (
 						<div className="flex flex-wrap items-center gap-1.5">
-							{endpoint.models.map((modelId) => (
+							{selectedModels.map((modelId) => (
 								<span
 									key={modelId}
 									className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/45 pl-2 pr-1 py-0.5 font-mono text-[11.5px] text-foreground"
@@ -376,7 +406,6 @@ export function EndpointModelPicker({
 				</div>
 			)}
 
-			{/* Optional secondary manual override even when auto-list succeeded */}
 			{hasDiscoveredList && (
 				<div>
 					{!showManualOverride ? (
@@ -385,13 +414,13 @@ export function EndpointModelPicker({
 							onClick={() => setShowManualOverride(true)}
 							className="text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2 cursor-pointer"
 						>
-							Add unlisted model ID manually
+							Add model manually
 						</button>
 					) : (
 						<div className="pt-1 space-y-1.5">
 							<div className="flex items-center justify-between">
 								<span className="text-[11px] text-muted-foreground">
-									Manual model entry
+									Custom model
 								</span>
 								<button
 									type="button"
@@ -401,13 +430,45 @@ export function EndpointModelPicker({
 									Hide
 								</button>
 							</div>
-							<ModelTagInput
-								id={`custom-endpoint-models-${endpoint.id}`}
-								value={endpoint.models}
-								onChange={onChangeModels}
-								placeholder="Type hidden model ID and press Enter"
-								disabled={disabled}
-							/>
+							{isSingle ? (
+								<div className="flex items-center gap-2">
+									<input
+										id={`endpoint-models-${inputId}`}
+										type="text"
+										value={searchQuery}
+										onChange={(e) => setSearchQuery(e.target.value)}
+										onKeyDown={(e) => {
+											if (e.key === 'Enter' && searchQuery.trim()) {
+												e.preventDefault();
+												addManualModel(searchQuery);
+											}
+										}}
+										placeholder="Enter model name and press Enter"
+										disabled={disabled}
+										spellCheck={false}
+										className={cn(
+											settingsInputClass,
+											'h-8 font-mono text-[12px]',
+										)}
+									/>
+									<button
+										type="button"
+										onClick={() => addManualModel(searchQuery)}
+										disabled={disabled || !searchQuery.trim()}
+										className="inline-flex h-8 shrink-0 items-center rounded-lg border border-border bg-background px-2.5 text-[12px] font-medium text-foreground hover:border-primary-border hover:text-primary cursor-pointer disabled:opacity-45"
+									>
+										Select
+									</button>
+								</div>
+							) : (
+								<ModelTagInput
+									id={`endpoint-models-${inputId}`}
+									value={selectedModels}
+									onChange={onChangeModels}
+									placeholder="Enter model name and press Enter"
+									disabled={disabled}
+								/>
+							)}
 						</div>
 					)}
 				</div>

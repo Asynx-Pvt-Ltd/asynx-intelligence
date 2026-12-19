@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import { useTheme } from 'next-themes';
 import {
 	DEFAULT_THEME_MODE,
 	isThemeMode,
 	type ThemeMode,
 } from '@/src/constants/theme.constants';
+import { useIsMounted } from '@/src/hooks/useIsMounted';
 
 export interface ThemePreferenceState {
 	mounted: boolean;
@@ -20,11 +20,7 @@ export interface ThemePreferenceState {
  */
 export function useThemePreference(): ThemePreferenceState {
 	const { theme, resolvedTheme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
-
-	useEffect(() => {
-		setMounted(true);
-	}, []);
+	const mounted = useIsMounted();
 
 	const themeMode: ThemeMode =
 		mounted && isThemeMode(theme) ? theme : DEFAULT_THEME_MODE;

@@ -14,7 +14,7 @@ export default function AccountSection() {
 		<section>
 			<SectionHeader
 				title="General"
-				description="Profile details, email address, and active organization"
+				description="Profile and active organization"
 			/>
 			<Card>
 				<div className="flex items-center gap-4 px-5 py-4 border-b border-border/60 last:border-0">

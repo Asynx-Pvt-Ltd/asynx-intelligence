@@ -134,7 +134,7 @@ export default function DefaultModelSection({
 												</p>
 												<p className="mt-0.5 text-[11.5px] text-muted-foreground">
 													{optionDisabled
-														? 'Locked — verify credentials in AI Providers'
+														? 'Unavailable — connect provider in Settings'
 														: option.description}
 												</p>
 											</div>

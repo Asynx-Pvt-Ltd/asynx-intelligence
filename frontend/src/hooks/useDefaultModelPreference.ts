@@ -2,9 +2,11 @@
 
 import { type SetStateAction, useCallback, useEffect } from 'react';
 import type { ChatModelId } from '@/src/constants/chat/chatModels.constants';
+import { updateOrgAiConfig } from '@/src/features/settings/lib/orgAiConfigClient';
 import { useOrgAiAvailability } from '@/src/hooks/useOrgAiAvailability';
 import { setStoredDefaultModel } from '@/src/lib/modelPreferences';
 import { useActiveModelStore } from '@/src/stores/chat/activeModelStore';
+import { useOrgAiConfigStore } from '@/src/stores/org/orgAiConfigStore';
 
 /**
  * Hydration-safe hook for reading and updating the user's default chat model preference,
@@ -17,7 +19,7 @@ export function useDefaultModelPreference() {
 	const setSelectedModel = useActiveModelStore((s) => s.setSelectedModel);
 	const hydrateFromStorage = useActiveModelStore((s) => s.hydrateFromStorage);
 
-	const { isLoaded, isModelAvailable, firstAvailableModel } =
+	const { config, isAdmin, isLoaded, isModelAvailable, firstAvailableModel } =
 		useOrgAiAvailability();
 
 	useEffect(() => {
@@ -53,8 +55,18 @@ export function useDefaultModelPreference() {
 		(model: ChatModelId) => {
 			setSelectedModel(model);
 			setStoredDefaultModel(model);
+			if (isAdmin && config && !config.is_sandbox && config.org_id) {
+				useOrgAiConfigStore
+					.getState()
+					.setConfig({ ...config, default_model: model }, config.org_id);
+				void updateOrgAiConfig({ default_model: model })
+					.then((updated) => {
+						useOrgAiConfigStore.getState().setConfig(updated, config.org_id);
+					})
+					.catch(() => undefined);
+			}
 		},
-		[setSelectedModel],
+		[setSelectedModel, isAdmin, config],
 	);
 
 	return {

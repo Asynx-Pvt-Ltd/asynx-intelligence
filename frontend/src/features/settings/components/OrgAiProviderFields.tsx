@@ -1,7 +1,7 @@
 'use client';
 
 import { CheckCircle2, Eye, EyeOff, Loader2, Lock, RotateCw, X, XCircle } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import type {
 	OrgAiTestResponse,
 	SandboxUsageSummary,
@@ -105,23 +105,25 @@ export function MaskedSecretInput({
 }) {
 	const [revealed, setRevealed] = useState(false);
 	const [isRotating, setIsRotating] = useState(false);
-	const prevValueRef = useRef(value);
+	const [prevValue, setPrevValue] = useState(value);
+	const [prevMarkedForClear, setPrevMarkedForClear] = useState(markedForClear);
 	const isConfigured = Boolean(maskedValue) && !markedForClear;
 
-	useEffect(() => {
-		if (prevValueRef.current !== '' && value === '') {
+	if (prevValue !== value) {
+		setPrevValue(value);
+		if (prevValue !== '' && value === '') {
 			setIsRotating(false);
 			setRevealed(false);
 		}
-		prevValueRef.current = value;
-	}, [value]);
+	}
 
-	useEffect(() => {
+	if (prevMarkedForClear !== markedForClear) {
+		setPrevMarkedForClear(markedForClear);
 		if (markedForClear) {
 			setIsRotating(false);
 			setRevealed(false);
 		}
-	}, [markedForClear]);
+	}
 
 	const showLockedMask = isConfigured && !isRotating && !value;
 
@@ -325,8 +327,8 @@ export function SandboxUsageCard({
 					</p>
 					<p className="mt-0.5 text-[11.5px] text-muted-foreground">
 						{isSandbox
-							? 'Managed GPT-5 Mini evaluation limits'
-							: 'Routed via organization credentials'}
+							? 'Managed evaluation plan'
+							: 'Using organization keys'}
 					</p>
 				</div>
 
@@ -352,12 +354,12 @@ export function SandboxUsageCard({
 				<div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-muted-foreground">
 					<span>
 						{isSandbox
-							? 'Sandbox quota meters (active)'
-							: 'Sandbox quota meters (inactive while BYOK is active)'}
+							? 'Daily evaluation limits'
+							: 'Paused while organization keys are active'}
 					</span>
 					{usage.rpm_limit > 0 && (
 						<span className="inline-flex items-center rounded-md border border-border bg-muted/50 px-2 py-0.5 font-mono text-[11px] tabular-nums text-foreground">
-							{usage.rpm_limit.toLocaleString()} RPM ceiling
+							{usage.rpm_limit.toLocaleString()} req/min limit
 						</span>
 					)}
 				</div>

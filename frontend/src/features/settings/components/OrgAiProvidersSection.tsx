@@ -24,20 +24,20 @@ import { Card, Row, SectionHeader } from './SettingsPrimitives';
 
 export const CUSTODY_SPECS = [
 	{
-		label: 'Fernet Encrypted',
-		hint: 'Encrypted at rest; decrypted only in-memory per request.',
+		label: 'Encrypted Keys',
+		hint: 'API keys are encrypted at rest and never logged.',
 	},
 	{
-		label: 'Org PGVector',
-		hint: 'Vectors partitioned strictly under org_{org_id}_ collections.',
+		label: 'Isolated Knowledge',
+		hint: 'Documents and search indexes stay strictly within your organization.',
 	},
 	{
-		label: 'Signed BFF',
-		hint: 'Tenant org claims verified via X-Internal-API-Key.',
+		label: 'Verified Access',
+		hint: 'Every request is authenticated to your active organization.',
 	},
 	{
-		label: 'No Silent Fallback',
-		hint: 'Unverified providers remain locked and never reroute silently.',
+		label: 'Predictable Routing',
+		hint: 'Traffic never falls back to unapproved models.',
 	},
 ] as const;
 
@@ -47,7 +47,7 @@ export function CustodySpecLedgerCard() {
 			<div className="flex items-center gap-2 border-b border-border/60 px-5 py-3.5">
 				<ShieldCheck className="h-4 w-4 text-primary shrink-0" />
 				<p className="text-[13px] font-medium text-foreground">
-					Custody & Isolation Ledger
+					Security &amp; Data Isolation
 				</p>
 			</div>
 			<div className="divide-y divide-border/60">
@@ -114,7 +114,7 @@ export function ExecutionTierPanel({
 		<section className="space-y-4">
 			<SectionHeader
 				title="Execution Tier"
-				description="Active custody mode, sandbox quota meters, and cryptographic guarantees"
+				description="Active plan, usage limits, and security"
 			/>
 
 			<SandboxUsageCard
@@ -128,7 +128,7 @@ export function ExecutionTierPanel({
 				<Card>
 					<Row
 						label="Revert to Sandbox"
-						description="Remove organization BYOK credentials and return to managed GPT-5 Mini evaluation limits."
+						description="Remove organization keys and return to the evaluation plan."
 						border={false}
 					>
 						<div className="flex items-center gap-2">
@@ -197,7 +197,9 @@ export default function OrgAiProvidersSection() {
 		handleCustomEndpointSecretChange,
 		toggleClearCustomEndpointKey,
 		discoveryByEndpointId,
+		embeddingDiscovery,
 		discoverCustomEndpointModels,
+		discoverEmbeddingModels,
 		handleTest,
 		handleSave,
 		handleRevertToSandbox,
@@ -302,6 +304,7 @@ export default function OrgAiProvidersSection() {
 									disabled={actionsDisabled}
 									testingProvider={testingProvider}
 									testResult={testResults.private_embedding}
+									discovery={embeddingDiscovery}
 									onProviderChange={(provider) =>
 										patchForm({ embeddingProvider: provider })
 									}
@@ -313,6 +316,12 @@ export default function OrgAiProvidersSection() {
 									}
 									onTestPrivateEmbedding={() =>
 										void handleTest('private_embedding')
+									}
+									onDiscoverModels={(force) =>
+										void discoverEmbeddingModels(
+											form.privateEmbeddingBaseUrl,
+											force,
+										)
 									}
 								/>
 
