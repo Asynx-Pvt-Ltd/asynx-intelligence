@@ -7,6 +7,7 @@ from app.core.db import Base
 from app.core.config import settings
 
 from app.models.chat import Conversation, ConversationMessage
+from app.models.document import OrgDepartment, OrgDocument, OrgDocumentChunk
 from app.models.org_config import OrganizationAIConfig, TenantDailyUsage
 
 

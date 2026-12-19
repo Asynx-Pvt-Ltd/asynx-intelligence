@@ -70,6 +70,60 @@ def _sync_org_config_columns(conn) -> None:
             )
 
 
+def _sync_vault_columns(conn) -> None:
+    """Idempotently add Knowledge Vault, FTS, and citation columns/indexes."""
+    inspector = inspect(conn)
+
+    if inspector.has_table("chat_conversation_messages"):
+        msg_cols = {
+            col["name"] for col in inspector.get_columns("chat_conversation_messages")
+        }
+        if "sources" not in msg_cols:
+            conn.execute(
+                text("ALTER TABLE chat_conversation_messages ADD COLUMN sources JSON")
+            )
+
+    if conn.dialect.name != "postgresql":
+        return
+
+    if inspector.has_table("org_document_chunks"):
+        chunk_cols = {
+            col["name"] for col in inspector.get_columns("org_document_chunks")
+        }
+        if "tsv" not in chunk_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE org_document_chunks "
+                    "ADD COLUMN tsv tsvector "
+                    "GENERATED ALWAYS AS ("
+                    "to_tsvector('english', coalesce(section_heading, '') || ' ' || content)"
+                    ") STORED"
+                )
+            )
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_org_document_chunks_tsv_gin "
+                "ON org_document_chunks USING GIN (tsv)"
+            )
+        )
+
+    if inspector.has_table("chat_conversations"):
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_chat_conversations_org_user_updated "
+                "ON chat_conversations (org_id, user_id, updated_at DESC)"
+            )
+        )
+
+    if inspector.has_table("chat_conversation_messages"):
+        conn.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_chat_conversation_messages_content_fts "
+                "ON chat_conversation_messages USING GIN (to_tsvector('english', content))"
+            )
+        )
+
+
 def init_db() -> None:
     """
     Create all tables defined in Base metadata.
@@ -89,10 +143,12 @@ def init_db() -> None:
                     )
                 Base.metadata.create_all(bind=conn)
                 _sync_org_config_columns(conn)
+                _sync_vault_columns(conn)
         else:
             Base.metadata.create_all(bind=engine)
             with engine.begin() as conn:
                 _sync_org_config_columns(conn)
+                _sync_vault_columns(conn)
         logger.info("Database tables initialized (if not already existing).")
     except Exception as e:
         logger.error(f"Failed to initialize database tables: {e}")

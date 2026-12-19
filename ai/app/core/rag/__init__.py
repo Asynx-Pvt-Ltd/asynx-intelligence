@@ -1,6 +1,8 @@
+"""PGVector RAG store wrapper."""
+
 import logging
 import threading
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from langchain_postgres import PGVector
 from langchain_openai import OpenAIEmbeddings
 from langchain_core.documents import Document
@@ -19,31 +21,21 @@ _PGVECTOR_INIT_LOCK = threading.Lock()
 class RAGError(Exception):
     """Base exception for RAG operations."""
 
-    pass
-
 
 class DBNotInitializedError(RAGError):
     """Raised when database operations are attempted before initialization."""
-
-    pass
 
 
 class DocumentOperationError(RAGError):
     """Raised when document add/delete operations fail."""
 
-    pass
-
 
 class SearchError(RAGError):
     """Raised when search or retrieval operations fail."""
 
-    pass
-
 
 class DBConnectionError(RAGError):
     """Raised when database connection/initialization fails."""
-
-    pass
 
 
 def _summarize_pg_error(exc: Exception) -> str:
@@ -54,6 +46,8 @@ def _summarize_pg_error(exc: Exception) -> str:
 
 
 class RAG:
+    """PGVector-backed vector store service scoped to a collection."""
+
     def __init__(self, embedding: OpenAIEmbeddings):
         self.embedding = embedding
         self.db: Optional[PGVector] = None
@@ -162,6 +156,26 @@ class RAG:
             raise
         except Exception as e:
             logger.exception("PGVector similarity_search failed")
+            raise SearchError(
+                f"Similarity search failed: {_summarize_pg_error(e)}"
+            ) from e
+
+    def similarity_search_with_score(
+        self, query: str, k: int = 10, **kwargs
+    ) -> List[Tuple[Document, float]]:
+        """Execute similarity search and return (Document, distance) pairs."""
+        db = self._validate_db()
+        clean_query = sanitize_pg_text(query)
+        if not clean_query.strip():
+            raise SearchError("Search query cannot be empty.")
+        if k < 1:
+            raise SearchError(f"k must be >= 1, got {k}")
+        try:
+            return db.similarity_search_with_score(clean_query, k, **kwargs)
+        except RAGError:
+            raise
+        except Exception as e:
+            logger.exception("PGVector similarity_search_with_score failed")
             raise SearchError(
                 f"Similarity search failed: {_summarize_pg_error(e)}"
             ) from e

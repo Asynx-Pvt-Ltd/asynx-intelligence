@@ -51,6 +51,7 @@ class ConversationMessage(Base):
     model_name = Column(String(255), nullable=True)
     reasoning_content = Column(Text, nullable=True)
     usage = Column(JSON, nullable=True)  # stores token usage as JSONB
+    sources = Column(JSON, nullable=True)  # stores retrieved citation sources
     created_at = Column(
         DateTime, default=lambda: datetime.now(timezone.utc), nullable=False
     )
