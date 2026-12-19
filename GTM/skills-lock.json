@@ -1,0 +1,103 @@
+{
+  "skills": {
+    "ai-pmm-reviewer": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "ca2536d19bde8552e7824e607a1308c37ed03f7d70dc07a0c079b144b4f573d2",
+      "skillPath": "skills/ai-pmm-reviewer/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "ai-seo": {
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "aef248b22656dbf33c8c08fc8eb07f735abf297b9b58fe5b190363f4d48fe024",
+      "skillPath": "skills/ai-seo/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "b2b-pmm-orchestrator": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "0e88930f0ce4a7664c249f6db30c780ebe6865f709450b59af8577047a2cee14",
+      "skillPath": "skills/b2b-pmm-orchestrator/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "category-point-of-view": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "2c2228ba4fdeed0de3bf8d885a8ee144dc6a32d67c90c4a1336ab1ff604a1bdd",
+      "skillPath": "skills/category-point-of-view/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "copy-editing": {
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "f419f842fb99de48fbc60d5b0105608c44e1f5a0cd7bff6e13785055bc1a4c30",
+      "skillPath": "skills/copy-editing/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "copywriting": {
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "2446a866518cae9503a96bb691c7233521bb99d0fc54b33a18d8bd8c4555609b",
+      "skillPath": "skills/copywriting/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "cro": {
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "1a0bee77286904e873563a1e2a15a2a98a4f7a73c317aa2dae779bbe257fbe86",
+      "skillPath": "skills/cro/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "customer-story-engine": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "8d6bb61c9cb5ae4b86450ab3bb0fc5542786869919e6091e03f57c8818bfb1ff",
+      "skillPath": "skills/customer-story-engine/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "demo-storyline": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "2155c2c5c5b4239fbcd8092a4c04196e0e78fa978250dfdb21c954badfdc3a7b",
+      "skillPath": "skills/demo-storyline/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "launch-tier-framework": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "00e454bf5cb95a4ca5f254400ae779e912d996d6caaa126d29c34fa132b1eb3c",
+      "skillPath": "skills/launch-tier-framework/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "positioning-messaging-framework": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "870e61bd63de3583e59d15572e2a63fcf54a2ebac3821020f261185af7afdce2",
+      "skillPath": "skills/positioning-messaging-framework/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "sales-narrative-deck": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "bfb65b96a32715a6a0951383dc21aad2163a7f14c819c0070f8fcac0859eb455",
+      "skillPath": "skills/sales-narrative-deck/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    },
+    "seo-audit": {
+      "commit": "90606af73c0848bc7d86e011a2e305c83961e0b3",
+      "computedHash": "387228e77445bde085ab9ed4041283af5209c412ad7e594f6b49cef4084d68ea",
+      "skillPath": "skills/seo-audit/SKILL.md",
+      "source": "coreyhaines31/marketingskills",
+      "sourceType": "github"
+    },
+    "voice-of-customer-synthesis": {
+      "commit": "cce10438ff2d011cb7ed1ac99023a862503f6e15",
+      "computedHash": "62ddb994584169912978bc70cac5cce017a6e28b7e42afc3adb739bdfe636e95",
+      "skillPath": "skills/voice-of-customer-synthesis/SKILL.md",
+      "source": "adam-lagerhausen/b2b-marketing-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

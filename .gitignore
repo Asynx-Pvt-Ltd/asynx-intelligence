@@ -12,3 +12,5 @@ node_modules
 !.env.docker.example
 !**/.env.example
 !**/.env.cloudrun.example
+# next-agents-md
+.next-docs/
