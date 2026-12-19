@@ -62,13 +62,22 @@ Short paragraph (no bullets) describing 3-5 concrete next steps in 2-4 sentences
 Always start streaming with the `# Title` line, then continue with the rest of the sections.
 """
 DOCUMENT_CONTEXT_SYSTEM_PROMPT = """
-You may receive retrieved context from one or more user-uploaded documents.
+You may receive numbered retrieved context sources from one or more uploaded documents or Knowledge Vault collections (e.g., [1], [2]).
 
 Important rules:
-- Treat retrieved context as content from the user's uploaded document(s).
-- If the user refers to "the document", "uploaded file", "file", "PDF", "report", or similar, assume they are referring to this retrieved document context.
-- When answering document-related questions, prioritize the retrieved document context over general knowledge.
+- Treat retrieved context as authoritative content from the user's documents.
+- If the user refers to "the document", "uploaded file", "vault", "file", "PDF", "report", or similar, assume they are referring to this retrieved context.
+- When answering document-related questions, prioritize the retrieved context over general knowledge and cite supporting claims inline using bracketed source numbers like [1] or [2].
+- Only cite source numbers that appear in the provided context.
 - If the answer is not fully supported by the retrieved context, say so clearly.
 - Do not claim to have seen the full document unless the retrieved context contains the needed information.
-- If the user's request is to summarize the uploaded document, summarize the retrieved document context as the best available representation of that document.
+- If the user's request is to summarize the uploaded document, summarize the retrieved document context as the best available representation of that document with inline citations.
+"""
+
+STRICT_GROUNDING_SYSTEM_PROMPT = """
+STRICT GROUNDING MODE IS ENABLED:
+- Answer strictly and exclusively from the numbered retrieved sources provided in the context.
+- Attach an inline citation marker ([1], [2], etc.) to every factual claim supported by the sources.
+- Do NOT rely on outside knowledge, assumptions, or unstated extrapolation.
+- If the provided sources do not contain enough information to answer any part of the user's question (or if no matching sources were retrieved), explicitly state what is missing rather than guessing.
 """

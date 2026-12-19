@@ -1,3 +1,5 @@
+"""Chat inference and SSE streaming routes with hybrid RAG and inline citations."""
+
 import asyncio
 import json
 import logging
@@ -28,9 +30,10 @@ from app.core.org_ai_config import (
     redact_credentials,
     resolve_org_credentials,
 )
-from app.core.rag.dependencies import get_rag
+from app.core.rag.vault_service import hybrid_retrieve_context
 from app.core.rate_limit import consume_sandbox_quota, sanitize_k, sanitize_llm_options
 from app.schemas.chat import ChatRequest, ChatResponse, ConversationUpdate
+from app.schemas.rag import SourceCitation
 
 router = APIRouter(prefix="/chat", tags=["Chat Bot"])
 logger = logging.getLogger("app.chat")
@@ -57,21 +60,37 @@ def _extract_text_content(content: Any) -> str:
     return str(content)
 
 
-def _retrieve_context(
+def _retrieve_hybrid_context(
+    request: ChatRequest,
+    tenant: TenantContext,
     vector_index: Optional[str],
     query: str,
     k: int,
     creds: OrgResolvedCredentials,
-) -> Optional[List[Document]]:
-    """Retrieve RAG context documents for a verified org-scoped vector index."""
-    if not vector_index or k <= 0 or not query.strip():
-        return None
-    if not vector_index.startswith(f"org_{creds.org_id}_"):
+) -> Tuple[List[Document], List[SourceCitation]]:
+    """Run thread-safe hybrid dense + FTS retrieval across thread and Vault scopes."""
+    if k <= 0 or not query.strip():
+        return [], []
+    if not vector_index and not request.department_ids and not request.document_ids:
+        return [], []
+    if vector_index and not vector_index.startswith(f"org_{tenant.org_id}_"):
         raise UnauthorizedAccessError("Vector index")
 
-    rag = get_rag(creds)
-    rag.init_db(collection_name=vector_index)
-    return rag.similarity_search(query, k=k)
+    db = SessionLocal()
+    try:
+        return hybrid_retrieve_context(
+            db,
+            tenant=tenant,
+            creds=creds,
+            query=query,
+            k=k,
+            conversation_id=request.conversation_id,
+            conversation_vector_index=vector_index,
+            department_ids=request.department_ids,
+            document_ids=request.document_ids,
+        )
+    finally:
+        db.close()
 
 
 async def _prepare_chat_execution(
@@ -81,10 +100,11 @@ async def _prepare_chat_execution(
 ) -> Tuple[
     OrgResolvedCredentials,
     Optional[List[Document]],
+    List[SourceCitation],
     List[Dict[str, Any]],
     Dict[str, Any],
 ]:
-    """Validate chat input, retrieve RAG context, validate LLM config, and consume quota."""
+    """Validate chat input, retrieve hybrid RAG context, validate LLM config, and consume quota."""
     if not request.messages:
         raise HTTPException(
             status_code=400,
@@ -116,8 +136,10 @@ async def _prepare_chat_execution(
     last_user_msg = extract_last_user_message(request.messages)
 
     try:
-        rag_context = await asyncio.to_thread(
-            _retrieve_context,
+        retrieved_docs, sources = await asyncio.to_thread(
+            _retrieve_hybrid_context,
+            request=request,
+            tenant=tenant,
             vector_index=vector_index,
             query=last_user_msg,
             k=effective_k,
@@ -129,6 +151,8 @@ async def _prepare_chat_execution(
         raise e.to_http_exception()
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"RAG retrieval failed: {e}")
+
+    rag_context: Optional[List[Document]] = retrieved_docs or None
 
     try:
         LLMService._build_llm(
@@ -165,9 +189,27 @@ async def _prepare_chat_execution(
         messages=request.messages,
         include_structured_output=True,
         include_rag_context=bool(rag_context),
+        strict_grounding=request.strict_grounding,
     )
 
-    return creds, rag_context, messages_for_llm, llm_options
+    return creds, rag_context, sources, messages_for_llm, llm_options
+
+
+def _format_llm_error(
+    exc: Exception,
+    model_name: str,
+    creds: OrgResolvedCredentials,
+) -> str:
+    """Redact credentials and translate opaque provider 404 errors into actionable guidance."""
+    raw = redact_credentials(str(exc), creds)
+    status_code = getattr(exc, "status_code", None)
+    if status_code == 404 or "Error code: 404" in raw:
+        return (
+            f"Provider returned 404 for model '{model_name}': requested model or endpoint "
+            "was not found. Select an active model in the chat switcher or verify the Model ID "
+            "and Base URL (ending in /v1) in Organization Settings."
+        )
+    return raw
 
 
 @router.post("/stream")
@@ -176,19 +218,25 @@ async def stream_chat_response(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     """Stream a chat response from the LLM as Server-Sent Events (SSE)."""
-    creds, rag_context, messages_for_llm, llm_options = await _prepare_chat_execution(
-        request=request,
-        tenant=tenant,
-        streaming=True,
+    creds, rag_context, sources, messages_for_llm, llm_options = (
+        await _prepare_chat_execution(
+            request=request,
+            tenant=tenant,
+            streaming=True,
+        )
     )
 
     async def event_generator():
         try:
+            if sources:
+                yield f"data: {json.dumps({'sources': [s.model_dump() for s in sources]})}\n\n"
+
             async for chunk in LLMService.stream(
                 messages=messages_for_llm,
                 model_name=request.model_name,
                 rag_context=rag_context,
                 creds=creds,
+                strict_grounding=request.strict_grounding,
                 **llm_options,
             ):
                 token_text = _extract_text_content(chunk.content)
@@ -202,7 +250,7 @@ async def stream_chat_response(
             yield "data: [DONE]\n\n"
         except Exception as e:
             logger.exception("Chat stream error for model=%s", request.model_name)
-            yield f"data: {json.dumps({'error': redact_credentials(str(e), creds)})}\n\n"
+            yield f"data: {json.dumps({'error': _format_llm_error(e, request.model_name, creds)})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
@@ -213,10 +261,12 @@ async def get_chat_response(
     tenant: TenantContext = Depends(get_tenant_context),
 ):
     """Get a non-streaming chat response from the LLM."""
-    creds, rag_context, messages_for_llm, llm_options = await _prepare_chat_execution(
-        request=request,
-        tenant=tenant,
-        streaming=False,
+    creds, rag_context, sources, messages_for_llm, llm_options = (
+        await _prepare_chat_execution(
+            request=request,
+            tenant=tenant,
+            streaming=False,
+        )
     )
 
     try:
@@ -225,6 +275,7 @@ async def get_chat_response(
             model_name=request.model_name,
             rag_context=rag_context,
             creds=creds,
+            strict_grounding=request.strict_grounding,
             **llm_options,
         )
     except AIBackendException as e:
@@ -232,7 +283,7 @@ async def get_chat_response(
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=redact_credentials(f"LLM generation failed: {e}", creds),
+            detail=_format_llm_error(e, request.model_name, creds),
         )
 
     usage = None
@@ -248,6 +299,7 @@ async def get_chat_response(
         model_name=request.model_name,
         usage=usage,
         reasoning_content=LLMService._extract_reasoning(ai_message),
+        sources=sources or None,
     )
 
 

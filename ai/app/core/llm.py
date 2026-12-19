@@ -221,16 +221,42 @@ class LLMService:
         return api_key
 
     @staticmethod
-    def _build_rag_system_message(rag_context: List[Document]) -> SystemMessage:
-        """Build the injected system message for RAG context."""
-        context_str = "\n\n---\n\n".join(doc.page_content for doc in rag_context)
-        return SystemMessage(
-            content=(
-                "Use the following context to answer the user's question. "
-                "If the context is not relevant, say so and answer based on your own knowledge.\n\n"
-                f"Context:\n{context_str}"
+    def _build_rag_system_message(
+        rag_context: List[Document],
+        strict_grounding: bool = False,
+    ) -> SystemMessage:
+        """Build the numbered citation system message for retrieved RAG context."""
+        formatted_chunks: List[str] = []
+        for idx, doc in enumerate(rag_context, start=1):
+            meta = doc.metadata or {}
+            citation_num = meta.get("citation_index") or idx
+            file_name = meta.get("file_name") or meta.get("source") or "Document"
+            page_num = meta.get("page_number")
+            section_heading = meta.get("section_heading")
+
+            header = f"[{citation_num}] {file_name}"
+            if page_num is not None:
+                header += f" (p. {page_num})"
+            if section_heading:
+                header += f" — {section_heading}"
+
+            formatted_chunks.append(f"{header}\n{doc.page_content}")
+
+        context_str = "\n\n---\n\n".join(formatted_chunks)
+        if strict_grounding:
+            instruction = (
+                "Use ONLY the numbered sources below to answer the user's question. "
+                "Cite supporting statements inline using [1], [2], etc. "
+                "If the sources do not contain the answer, clearly state what is missing."
             )
-        )
+        else:
+            instruction = (
+                "Use the following numbered sources to answer the user's question and cite "
+                "supporting facts inline with [1], [2], etc. "
+                "If the context is not relevant, say so clearly."
+            )
+
+        return SystemMessage(content=f"{instruction}\n\nSources:\n{context_str}")
 
     @staticmethod
     def _build_llm(
@@ -296,7 +322,13 @@ class LLMService:
             if creds is not None and not creds.is_sandbox:
                 matched_ep = LLMService._find_custom_endpoint(effective_model, creds)
                 if matched_ep is None and creds.custom_endpoints:
-                    matched_ep = creds.custom_endpoints[0]
+                    normalized_eff = effective_model.strip().lower()
+                    if normalized_eff in ("private", "private:default"):
+                        matched_ep = creds.custom_endpoints[0]
+                    else:
+                        raise InvalidInputError(
+                            f"Model '{effective_model}' is not configured on this organization's custom endpoints. Select an active model from the switcher or add it in Settings."
+                        )
 
                 if matched_ep is not None:
                     private_base_url = matched_ep.base_url
@@ -345,12 +377,17 @@ class LLMService:
     def _to_langchain_messages(
         messages: List[Dict[str, str]],
         rag_context: Optional[List[Document]] = None,
+        strict_grounding: bool = False,
     ) -> List[BaseMessage]:
         """Convert message dicts and optional RAG context to LangChain message objects."""
         lc_messages: List[BaseMessage] = []
 
         if rag_context:
-            lc_messages.append(LLMService._build_rag_system_message(rag_context))
+            lc_messages.append(
+                LLMService._build_rag_system_message(
+                    rag_context, strict_grounding=strict_grounding
+                )
+            )
 
         for msg in messages:
             role = msg.get("role")
@@ -396,6 +433,7 @@ class LLMService:
         rag_context: Optional[List[Document]] = None,
         provider: Optional[Provider] = None,
         creds: Optional["OrgResolvedCredentials"] = None,
+        strict_grounding: bool = False,
         **kwargs: Any,
     ) -> AIMessage:
         """Generate a single response from the configured LLM."""
@@ -406,7 +444,9 @@ class LLMService:
             creds=creds,
             **kwargs,
         )
-        lc_messages = LLMService._to_langchain_messages(messages, rag_context)
+        lc_messages = LLMService._to_langchain_messages(
+            messages, rag_context, strict_grounding=strict_grounding
+        )
         return await llm.ainvoke(lc_messages)
 
     @staticmethod
@@ -416,6 +456,7 @@ class LLMService:
         rag_context: Optional[List[Document]] = None,
         provider: Optional[Provider] = None,
         creds: Optional["OrgResolvedCredentials"] = None,
+        strict_grounding: bool = False,
         **kwargs: Any,
     ) -> AsyncIterator[AIMessageChunk]:
         """Stream a response from the configured LLM."""
@@ -426,7 +467,9 @@ class LLMService:
             creds=creds,
             **kwargs,
         )
-        lc_messages = LLMService._to_langchain_messages(messages, rag_context)
+        lc_messages = LLMService._to_langchain_messages(
+            messages, rag_context, strict_grounding=strict_grounding
+        )
         async for chunk in llm.astream(lc_messages):
             yield chunk
 

@@ -434,6 +434,21 @@ def upsert_org_ai_config(
             record.private_llm_api_key_mask = None
             record.private_llm_model = None
 
+    if payload.default_model is None and record.default_model:
+        active_models: list[str] = []
+        if record.openai_api_key_encrypted:
+            active_models.extend(parse_model_ids(record.openai_model))
+        if record.anthropic_api_key_encrypted:
+            active_models.extend(parse_model_ids(record.anthropic_model))
+        if record.xai_api_key_encrypted:
+            active_models.extend(parse_model_ids(record.xai_model))
+        for ep in _read_stored_custom_endpoints(record):
+            active_models.extend(ep["models"])
+        if active_models and record.default_model not in active_models:
+            record.default_model = active_models[0]
+        elif not _has_byok_or_private(record):
+            record.default_model = None
+
     record.updated_by = user_id
     db.commit()
     db.refresh(record)
@@ -1127,6 +1142,30 @@ async def discover_org_endpoint_models(
         )
 
 
+async def _probe_chat_completion(
+    client: httpx.AsyncClient,
+    normalized_base: str,
+    headers: dict[str, str],
+    model: str,
+) -> httpx.Response:
+    """Probe ``{normalized_base}/chat/completions`` with a minimal 1-token payload."""
+    request_headers = {**headers, "content-type": "application/json"}
+    messages = [{"role": "user", "content": "ping"}]
+    resp = await client.post(
+        f"{normalized_base}/chat/completions",
+        headers=request_headers,
+        json={"model": model, "max_tokens": 1, "messages": messages},
+    )
+    if resp.status_code in (400, 422):
+        # Reasoning / newer OpenAI models require max_completion_tokens instead of max_tokens
+        resp = await client.post(
+            f"{normalized_base}/chat/completions",
+            headers=request_headers,
+            json={"model": model, "max_completion_tokens": 1, "messages": messages},
+        )
+    return resp
+
+
 async def test_org_ai_connection(
     db: Session,
     org_id: str,
@@ -1175,7 +1214,7 @@ async def test_org_ai_connection(
     started = time.perf_counter()
 
     try:
-        async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=False) as client:
             if payload.provider == "anthropic":
                 headers = {
                     "x-api-key": api_key or "",
@@ -1198,23 +1237,52 @@ async def test_org_ai_connection(
                     {"Authorization": f"Bearer {api_key}"} if api_key else {}
                 )
                 resp = await client.get(f"{normalized_base}/models", headers=headers)
-                if resp.status_code == 404:
-                    if payload.provider == "private_embedding":
-                        resp = await client.post(
-                            f"{normalized_base}/embeddings",
-                            headers={**headers, "content-type": "application/json"},
-                            json={"model": model or "nomic-embed-text", "input": "ping"},
+
+                if payload.provider == "private_embedding" and resp.status_code == 404:
+                    resp = await client.post(
+                        f"{normalized_base}/embeddings",
+                        headers={**headers, "content-type": "application/json"},
+                        json={"model": model or "nomic-embed-text", "input": "ping"},
+                    )
+                elif payload.provider == "private":
+                    probe_model = model or "default"
+                    if resp.status_code == 404 or (200 <= resp.status_code < 300 and model):
+                        chat_resp = await _probe_chat_completion(
+                            client, normalized_base, headers, probe_model
                         )
-                    elif payload.provider == "private":
-                        resp = await client.post(
-                            f"{normalized_base}/chat/completions",
-                            headers={**headers, "content-type": "application/json"},
-                            json={
-                                "model": model or "default",
-                                "max_tokens": 1,
-                                "messages": [{"role": "user", "content": "ping"}],
-                            },
+                        latency_ms = int((time.perf_counter() - started) * 1000)
+                        if chat_resp.status_code == 404:
+                            return OrgAIConfigTestResponse(
+                                ok=False,
+                                provider=payload.provider,
+                                latency_ms=latency_ms,
+                                message=_redact_secret(
+                                    f"Chat completions endpoint returned HTTP 404 for model '{probe_model}'. Verify Base URL ends with /v1 and the model supports chat completions.",
+                                    api_key,
+                                ),
+                            )
+                        resp = chat_resp
+                elif payload.provider in ("openai", "xai") and model and 200 <= resp.status_code < 300:
+                    try:
+                        listed = _extract_model_ids_from_payload(resp.json())
+                    except ValueError:
+                        listed = []
+                    if listed and model not in listed:
+                        chat_resp = await _probe_chat_completion(
+                            client, normalized_base, headers, model
                         )
+                        latency_ms = int((time.perf_counter() - started) * 1000)
+                        if chat_resp.status_code == 404:
+                            return OrgAIConfigTestResponse(
+                                ok=False,
+                                provider=payload.provider,
+                                latency_ms=latency_ms,
+                                message=_redact_secret(
+                                    f"Model '{model}' is not available on this API key (HTTP 404). Select or enter a supported Model ID.",
+                                    api_key,
+                                ),
+                            )
+                        resp = chat_resp
 
         latency_ms = int((time.perf_counter() - started) * 1000)
         if 200 <= resp.status_code < 300:

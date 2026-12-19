@@ -20,6 +20,7 @@ from app.schemas.chat import (
     ConversationUpdate,
     ConversationWithMessages,
     DeleteAttachedFileRequest,
+    HistorySearchResponse,
 )
 from app.schemas.rag import ConversationRAGUpdate
 
@@ -66,6 +67,28 @@ def list_conversations(
         )
     except Exception as e:
         logger.error(f"Failed to list conversations: {e}")
+        raise HTTPException(status_code=500, detail="Internal server error")
+
+
+@router.get("/search", response_model=HistorySearchResponse)
+def search_history(
+    q: str = Query(..., min_length=1, max_length=200),
+    limit: int = Query(20, ge=1, le=50),
+    tenant: TenantContext = Depends(get_tenant_context),
+    db: Session = Depends(get_db),
+):
+    """Full-text search across conversations, messages, and authorized documents."""
+    try:
+        return ChatHistoryService.search_workspace(
+            db,
+            org_id=tenant.org_id,
+            user_id=tenant.user_id,
+            is_admin=tenant.is_admin,
+            query=q,
+            limit=limit,
+        )
+    except Exception as e:
+        logger.error(f"Workspace search failed: {e}")
         raise HTTPException(status_code=500, detail="Internal server error")
 
 

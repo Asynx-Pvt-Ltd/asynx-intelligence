@@ -47,6 +47,10 @@ class Settings(BaseSettings):
         "CONFIG_ENCRYPTION_KEY",
         "SANDBOX_DEFAULT_MODEL",
         "ALLOW_PRIVATE_NETWORK_ENDPOINTS",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "TWENTY_API_URL",
+        "TWENTY_API_KEY",
         mode="before",
     )
     @classmethod
@@ -81,6 +85,19 @@ class Settings(BaseSettings):
     PRIVATE_EMBEDDING_MODEL: str = "nomic-embed-text"
     
     LLAMA_CLOUD_API_KEY: Optional[str] = None
+
+    SMTP_HOST: str = "mx1.asynx.in"
+    SMTP_PORT: int = 587
+    SMTP_USE_TLS: bool = True
+    SMTP_USE_SSL: bool = False
+    SMTP_USER: str | None = None
+    SMTP_PASSWORD: str | None = None
+    SMTP_FROM_EMAIL: str = "noreply@asynx.in"
+    SMTP_FROM_NAME: str = "Keystone by Asynx"
+    CONTACT_RECIPIENT_EMAIL: str = "info@asynx.in"
+
+    TWENTY_API_URL: str | None = None
+    TWENTY_API_KEY: str | None = None
 
     FRONTEND_HOST: str = "http://localhost:3000"
     BACKEND_CORS_ORIGINS: Annotated[List[AnyUrl] | str, BeforeValidator(parse_cors)] = (
