@@ -9,6 +9,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+function optionalFormString(value: FormDataEntryValue | null): string | undefined {
+	if (typeof value !== 'string') return undefined;
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? trimmed : undefined;
+}
+
 export async function POST(request: NextRequest) {
 	const tenant = await requireTenantAuth();
 	if (tenant.error) {
@@ -29,7 +35,10 @@ export async function POST(request: NextRequest) {
 		file: formData.get('file'),
 		org_id: tenant.orgId,
 		user_id: tenant.userId,
-		conversation_id: formData.get('conversation_id') ?? undefined,
+		scope_type: optionalFormString(formData.get('scope_type')) ?? 'thread',
+		conversation_id: optionalFormString(formData.get('conversation_id')),
+		department_id: optionalFormString(formData.get('department_id')),
+		visibility: optionalFormString(formData.get('visibility')) ?? 'all_members',
 		chunk_size: formData.get('chunk_size') ?? 1000,
 		chunk_overlap: formData.get('chunk_overlap') ?? 200,
 		parser_strategy: formData.get('parser_strategy') ?? 'speed',
@@ -47,7 +56,10 @@ export async function POST(request: NextRequest) {
 
 	const {
 		file,
+		scope_type,
 		conversation_id,
+		department_id,
+		visibility,
 		chunk_size,
 		chunk_overlap,
 		parser_strategy,
@@ -58,7 +70,14 @@ export async function POST(request: NextRequest) {
 	forwardFormData.append('chunk_size', String(chunk_size));
 	forwardFormData.append('user_id', tenant.userId);
 	forwardFormData.append('org_id', tenant.orgId);
-	forwardFormData.append('conversation_id', conversation_id);
+	forwardFormData.append('scope_type', scope_type);
+	forwardFormData.append('visibility', visibility);
+	if (conversation_id) {
+		forwardFormData.append('conversation_id', conversation_id);
+	}
+	if (department_id) {
+		forwardFormData.append('department_id', department_id);
+	}
 	forwardFormData.append('chunk_overlap', String(chunk_overlap));
 	forwardFormData.append('parser_strategy', parser_strategy);
 

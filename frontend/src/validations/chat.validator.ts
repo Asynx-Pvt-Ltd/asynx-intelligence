@@ -13,4 +13,7 @@ export const chatRequestSchema = z.object({
 	conversation_id: z.string().uuid().optional().nullable(),
 	k: z.number().int().min(0).max(50).default(10),
 	kwargs: z.record(z.string(), z.unknown()).default({}),
+	department_ids: z.array(z.string().uuid()).optional(),
+	document_ids: z.array(z.string().uuid()).optional(),
+	strict_grounding: z.boolean().default(false),
 });

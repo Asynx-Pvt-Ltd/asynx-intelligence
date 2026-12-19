@@ -11,6 +11,8 @@ const ALLOWED_MIME_TYPES = new Set([
 	'application/octet-stream',
 	'application/pdf',
 	'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+	'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+	'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 	'text/plain',
 	'text/markdown',
 	'text/x-markdown',
@@ -53,9 +55,18 @@ export const ragUploadSchema = z
 
 		org_id: z.string({ message: 'organization id is required' }).min(1),
 		user_id: z.string({ message: 'user id is required' }).min(1),
+		scope_type: z.enum(['vault', 'thread']).default('thread'),
 		conversation_id: z
-			.string({ message: 'conversation_id is required.' })
-			.uuid({ message: 'conversation_id must be a valid UUID.' }),
+			.string()
+			.uuid({ message: 'conversation_id must be a valid UUID.' })
+			.optional()
+			.nullable(),
+		department_id: z
+			.string()
+			.uuid({ message: 'department_id must be a valid UUID.' })
+			.optional()
+			.nullable(),
+		visibility: z.enum(['all_members', 'admins_only']).default('all_members'),
 
 		chunk_size: z.coerce
 			.number({
@@ -80,7 +91,50 @@ export const ragUploadSchema = z
 	.refine((data) => data.chunk_overlap < data.chunk_size, {
 		message: 'chunk_overlap must be smaller than chunk_size.',
 		path: ['chunk_overlap'],
-	});
+	})
+	.refine(
+		(data) => data.scope_type === 'vault' || Boolean(data.conversation_id),
+		{
+			message: 'conversation_id is required for thread-scoped uploads.',
+			path: ['conversation_id'],
+		},
+	);
+
+export const createDepartmentSchema = z.object({
+	name: z
+		.string({ message: 'Department name is required.' })
+		.trim()
+		.min(1, 'Department name is required.')
+		.max(100, 'Department name must be 100 characters or less.'),
+	description: z
+		.string()
+		.trim()
+		.max(300, 'Description must be 300 characters or less.')
+		.optional()
+		.nullable(),
+	visibility: z.enum(['all_members', 'admins_only']).default('all_members'),
+});
+
+export const patchDocumentSchema = z
+	.object({
+		department_id: z
+			.string()
+			.uuid({ message: 'department_id must be a valid UUID.' })
+			.nullable()
+			.optional(),
+		clear_department: z.boolean().optional(),
+		visibility: z.enum(['all_members', 'admins_only']).optional(),
+	})
+	.refine(
+		(data) =>
+			data.department_id !== undefined ||
+			data.clear_department !== undefined ||
+			data.visibility !== undefined,
+		{
+			message:
+				'At least one field (department_id, clear_department, or visibility) is required.',
+		},
+	);
 
 export const ragDeleteSchema = z.object({
 	vector_index: z

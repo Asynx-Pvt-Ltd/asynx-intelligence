@@ -5,12 +5,21 @@ export const API_ENDPOINTS = {
 	CHAT: {
 		STREAM: '/chat/stream',
 		HISTORY: '/chat/history',
+		SEARCH: '/chat/history/search',
 		MESSAGES: '/messages',
 	},
 
 	RAG: {
 		UPLOAD: '/rag/upload',
 		DELETE: '/rag/delete',
+		CAPABILITIES: '/rag/capabilities',
+		DEPARTMENTS: '/rag/departments',
+		DOCUMENTS: '/rag/documents',
+		DEMO_SEED: '/rag/demo-seed',
+	},
+
+	CONTACT: {
+		SUBMIT: '/contact',
 	},
 
 	ORG: {

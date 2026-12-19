@@ -86,6 +86,16 @@ function formatValidationDetail(detail: unknown[]): string | undefined {
 	return locParts.length > 0 ? `${locParts.join('.')}: ${msg}` : msg;
 }
 
+const NOT_FOUND_ERROR_MESSAGE =
+	'Requested model or endpoint was not found (404). Verify the selected Model ID and Base URL in Settings.';
+
+function normalizeErrorMessage(message: string): string {
+	if (/^Error code:\s*404(?:\b|$)/i.test(message)) {
+		return NOT_FOUND_ERROR_MESSAGE;
+	}
+	return message;
+}
+
 /**
  * Extract a normalized message, optional error code, limit, and retryAfter
  * from FastAPI, Pydantic 422, or Next.js BFF error payloads.
@@ -96,11 +106,11 @@ export function extractErrorMessageAndCode(
 ): ParsedApiError {
 	const directString = readOptionalString(payload);
 	if (directString !== undefined) {
-		return { message: directString };
+		return { message: normalizeErrorMessage(directString) };
 	}
 
 	if (!isPlainRecord(payload)) {
-		return { message: fallback };
+		return { message: normalizeErrorMessage(fallback) };
 	}
 
 	let code = readOptionalString(payload.code);
@@ -134,7 +144,7 @@ export function extractErrorMessageAndCode(
 	}
 
 	return {
-		message,
+		message: normalizeErrorMessage(message),
 		...(code !== undefined ? { code } : {}),
 		...(limit !== undefined ? { limit } : {}),
 		...(retryAfter !== undefined ? { retryAfter } : {}),
@@ -150,7 +160,9 @@ export function toApiError(
 	fallback: string,
 	retryAfterHeader?: string | null,
 ): Error {
-	const parsed = extractErrorMessageAndCode(payload, fallback);
+	const effectiveFallback =
+		status === 404 ? NOT_FOUND_ERROR_MESSAGE : fallback;
+	const parsed = extractErrorMessageAndCode(payload, effectiveFallback);
 	const headerRetryAfter =
 		retryAfterHeader !== undefined && retryAfterHeader !== null
 			? readOptionalNumber(retryAfterHeader)

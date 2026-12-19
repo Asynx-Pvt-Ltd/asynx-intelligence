@@ -11,7 +11,7 @@ export interface TenantProxyIdentity {
 export interface ProxyToAiBackendOptions {
 	path: string;
 	method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
-	tenant: TenantProxyIdentity;
+	tenant?: TenantProxyIdentity;
 	body?: BodyInit | Record<string, unknown> | null;
 	query?: Record<string, string | number | boolean | undefined>;
 	headers?: Record<string, string>;
@@ -126,9 +126,13 @@ export async function proxyToAiBackend({
 
 	const upstreamHeaders: Record<string, string> = {
 		Accept: stream ? 'text/event-stream' : 'application/json',
-		'X-Tenant-Org-Id': tenant.orgId,
-		'X-Tenant-User-Id': tenant.userId,
-		'X-Tenant-Role': tenant.orgRole,
+		...(tenant
+			? {
+					'X-Tenant-Org-Id': tenant.orgId,
+					'X-Tenant-User-Id': tenant.userId,
+					'X-Tenant-Role': tenant.orgRole,
+				}
+			: {}),
 		...headers,
 	};
 

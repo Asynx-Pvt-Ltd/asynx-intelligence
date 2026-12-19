@@ -45,10 +45,7 @@ export function getActiveExecutionTier(
 	provider: ChatModelProvider,
 	config: OrgAiConfigResponse | null,
 ): CustodyTier {
-	const tier = getProviderCustodyTier(provider, config);
-	if (tier !== 'locked') return tier;
-	if (!config) return 'sandbox';
-	return config.is_sandbox ? 'sandbox' : 'byok';
+	return getProviderCustodyTier(provider, config);
 }
 
 export function getCustodyMeta(
@@ -61,9 +58,8 @@ export function getCustodyMeta(
 				tier,
 				label: 'Custom Endpoint',
 				shortLabel: 'Custom',
-				tooltipTitle: 'Custom Endpoint Custody',
-				tooltipBody:
-					'Routes directly to your verified OpenAI-compatible endpoint.',
+				tooltipTitle: 'Private Server',
+				tooltipBody: 'Routes directly to your verified private server.',
 				badgeClassName:
 					'border-primary/30 bg-primary-subtle text-primary',
 				dotClassName: 'bg-primary',
@@ -71,11 +67,11 @@ export function getCustodyMeta(
 		case 'byok':
 			return {
 				tier,
-				label: 'Org BYOK',
-				shortLabel: 'BYOK',
-				tooltipTitle: 'Organization Key Custody',
+				label: 'Org Keys',
+				shortLabel: 'Org Keys',
+				tooltipTitle: 'Organization Keys',
 				tooltipBody:
-					'Encrypted at rest, decrypted only in-memory. Zero shared fallback.',
+					'Uses your encrypted organization keys with no shared fallback.',
 				badgeClassName:
 					'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
 				dotClassName: 'bg-emerald-500',
@@ -87,8 +83,8 @@ export function getCustodyMeta(
 				shortLabel: 'Locked',
 				tooltipTitle: 'Provider Not Configured',
 				tooltipBody: isAdmin
-					? 'Configure and verify credentials in Settings before enabling this provider.'
-					: 'Ask an organization administrator to configure and verify this provider in Settings.',
+					? 'Connect and verify credentials in Settings to enable this provider.'
+					: 'Ask an administrator to configure this provider in Settings.',
 				badgeClassName:
 					'border-border bg-muted/60 text-muted-foreground',
 				dotClassName: 'bg-muted-foreground/50',
@@ -99,9 +95,9 @@ export function getCustodyMeta(
 				tier: 'sandbox',
 				label: 'Sandbox',
 				shortLabel: 'Sandbox',
-				tooltipTitle: 'Managed Evaluation Baseline',
+				tooltipTitle: 'Evaluation Plan',
 				tooltipBody:
-					'Runs GPT-5 Mini on shared evaluation custody. Add Org BYOK or Custom Endpoint in Settings for production data.',
+					'Shared evaluation tier. Connect organization keys or a private server for production use.',
 				badgeClassName:
 					'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-300',
 				dotClassName: 'bg-amber-500',
